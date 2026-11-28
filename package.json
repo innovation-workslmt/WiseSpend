@@ -3,7 +3,10 @@
   "productName": "WiseSpend",
   "version": "2.2.0",
   "description": "WiseSpend — a premium minimalist finance tracker for income, expenses, transfers and accounts",
-  "author": "WiseSpend contributors",
+  "author": {
+    "name": "WiseSpend contributors",
+    "email": "innovation-workslmt@users.noreply.github.com"
+  },
   "license": "MIT",
   "main": "main.js",
   "scripts": {
