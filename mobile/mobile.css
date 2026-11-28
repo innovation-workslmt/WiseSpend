@@ -1,0 +1,425 @@
+/* ============================================================================
+ * WiseSpend · mobile shell (Capacitor / Android)
+ *
+ * Loaded only by the Android web bundle (see scripts/sync-web.js). It never
+ * changes index.html: it re-lays the same markup into a phone interface —
+ * bottom tab bar, compact dashboard cards, bottom-sheet forms, safe areas.
+ * Every rule is scoped to body.ws-mobile so the desktop build is untouched.
+ * ==========================================================================*/
+
+html.ws-native body.ws-mobile{
+  /* the WebView paints the whole window; keep content clear of both bars */
+  --ws-top: calc(54px + env(safe-area-inset-top, 0px));
+  --ws-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
+body.ws-mobile{
+  --r-xl:22px;
+  --r-lg:18px;
+  --r:15px;
+  --r-sm:12px;
+  overflow-x:hidden;
+  overscroll-behavior-y:none;
+  -webkit-tap-highlight-color:transparent;
+  padding-top:var(--ws-top, 54px);
+}
+body.ws-mobile.m-no-tabbar{ padding-top:0 }
+
+/* the desktop sidebar is replaced by .m-top + .m-tab */
+body.ws-mobile .rail{ display:none !important }
+body.ws-mobile .shell{
+  display:block;
+  min-height:calc(100dvh - var(--ws-top, 54px));
+}
+body.ws-mobile main{
+  max-width:none;
+  padding:14px 16px calc(var(--ws-bottom, 62px) + 34px);
+}
+@supports not (height: 100dvh){ body.ws-mobile .shell{ min-height:calc(100vh - 54px) } }
+
+/* ------------------------------------------------------------- top app bar */
+.m-top{
+  position:fixed;top:0;left:0;right:0;z-index:30;
+  display:flex;align-items:center;gap:10px;
+  height:var(--ws-top, 54px);
+  padding:env(safe-area-inset-top, 0px) 16px 0;
+  background:rgba(8,8,10,.86);
+  background:color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom:1px solid var(--line-faint);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+}
+.m-top .m-brand{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+.m-top .m-brand .mark{
+  width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--lime) 0%,var(--gold) 78%);
+  color:#0A0A0B;font:700 13px/1 var(--font-display);letter-spacing:-.03em;
+  box-shadow:0 0 0 1px rgba(255,255,255,.14) inset,0 8px 20px -12px rgba(205,239,110,.55);
+  flex:none;
+}
+.m-top .m-brand b{
+  font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:-.01em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.m-top .m-brand em{
+  font-style:normal;font-size:9px;font-weight:600;letter-spacing:.06em;
+  padding:2px 5px;border-radius:5px;color:var(--accent);
+  background:var(--accent-soft);border:1px solid var(--line);
+}
+html[data-theme="light"] body.ws-mobile .m-top{background:rgba(244,243,239,.9);background:color-mix(in srgb, var(--bg) 84%, transparent)}
+html[data-theme="light"] body.ws-mobile .m-tab{background:rgba(237,236,230,.96);background:color-mix(in srgb, var(--bg-soft) 94%, transparent)}
+.m-top .m-acts{display:flex;align-items:center;gap:6px;flex:none}
+.m-top .m-btn{
+  width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  color:var(--text-2);border:1px solid var(--line);background:var(--surface-2);
+  transition:background .16s,color .16s;
+}
+.m-top .m-btn:active{background:var(--surface-3);color:var(--text)}
+.m-top .m-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* ------------------------------------------------------------- bottom tabs */
+.m-tab{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  display:grid;grid-template-columns:repeat(5,1fr);
+  padding:6px 4px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  background:rgba(11,11,14,.94);
+  background:color-mix(in srgb, var(--bg-soft) 92%, transparent);
+  border-top:1px solid var(--line);
+  backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);
+}
+.m-tab button{
+  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:4px;min-height:52px;padding:4px 2px;border-radius:12px;
+  color:var(--faint);font-size:10px;font-weight:500;letter-spacing:.01em;
+  transition:color .16s,background .16s;
+}
+.m-tab button svg{
+  width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;transition:stroke .16s,transform .16s;
+}
+.m-tab button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.m-tab button:active{background:var(--surface-2)}
+.m-tab button.on{color:var(--accent)}
+.m-tab button.on svg{stroke:var(--accent)}
+.m-tab button.on::before{
+  content:"";position:absolute;top:-6px;width:22px;height:2px;border-radius:99px;
+  background:linear-gradient(90deg,var(--lime),var(--gold));
+  box-shadow:0 0 10px rgba(232,211,169,.4);
+}
+
+/* --------------------------------------------------------------- add button */
+.m-fab{
+  position:fixed;right:16px;z-index:31;
+  bottom:calc(var(--ws-bottom, 62px) + 14px);
+  display:inline-flex;align-items:center;gap:8px;
+  height:52px;padding:0 20px 0 17px;border-radius:99px;
+  background:var(--accent);color:var(--accent-ink);
+  font-size:14px;font-weight:600;font-family:var(--font-body);
+  box-shadow:0 18px 36px -16px var(--accent-glow),0 1px 0 rgba(255,255,255,.3) inset;
+  transition:transform .16s,filter .16s;
+}
+.m-fab:active{transform:scale(.96);filter:brightness(.97)}
+.m-fab svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+body.ws-mobile.with-fab main{padding-bottom:calc(var(--ws-bottom, 62px) + 92px)}
+
+/* ------------------------------------------------------------ page header */
+body.ws-mobile .top{
+  margin-bottom:14px;align-items:flex-start;flex-wrap:nowrap;gap:10px;
+}
+body.ws-mobile .top .eyebrow{display:none}
+body.ws-mobile .top h1{font-size:27px;letter-spacing:-.026em;line-height:1.05}
+body.ws-mobile .top .sub{margin-top:5px;font-size:11.5px}
+body.ws-mobile .top .btn{display:none} /* the floating Add button replaces it */
+
+/* ------------------------------------------------------------ dashboard kit */
+body.ws-mobile .sec{margin:22px 2px 10px}
+body.ws-mobile .sec h2{font-size:10px}
+
+body.ws-mobile .hero{
+  padding:20px 18px 18px;border-radius:20px;margin-bottom:12px;
+}
+body.ws-mobile .hero .bal{
+  font-size:clamp(34px, 11vw, 46px);margin:8px 0 18px;letter-spacing:-.03em;
+  font-variant-numeric:tabular-nums;
+}
+body.ws-mobile .hero .bal em{font-size:.4em}
+body.ws-mobile .kpis{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:0;border-top:0;
+}
+body.ws-mobile .kpi{
+  min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:14px;
+  background:var(--surface-2);
+}
+body.ws-mobile .kpi + .kpi{border-left:1px solid var(--line);padding-left:12px}
+body.ws-mobile .kpi .k{font-size:9px;letter-spacing:.11em;line-height:1.3}
+body.ws-mobile .kpi .v{font-size:17px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* mobile-only quick tiles for budgets and goals, added by mobile.js */
+.m-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.m-quick button{
+  display:flex;flex-direction:column;align-items:flex-start;gap:5px;
+  padding:13px 14px;border-radius:16px;border:1px solid var(--line);
+  background:linear-gradient(160deg,var(--surface-2),var(--surface));
+  text-align:left;min-height:74px;transition:transform .14s,border-color .14s;
+}
+.m-quick button:active{transform:scale(.985);border-color:var(--line-strong)}
+.m-quick .qk{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.m-quick .qv{font-family:var(--font-display);font-size:15px;font-weight:500;letter-spacing:-.015em;color:var(--text)}
+.m-quick .qm{font-size:11px;color:var(--muted)}
+.m-quick button.goals .qv{color:var(--gold)}
+.m-quick button.budgets .qv{color:var(--accent)}
+
+body.ws-mobile .grid{gap:10px}
+/* two compact cards per row on a phone, one when it would get cramped */
+body.ws-mobile .grid.g-auto{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+body.ws-mobile .card{padding:16px;border-radius:18px}
+body.ws-mobile .card.flat{padding:2px 14px}
+body.ws-mobile .card-head{margin-bottom:14px}
+body.ws-mobile .cols{grid-template-columns:1fr;gap:10px}
+body.ws-mobile .acct{padding:15px 14px}
+body.ws-mobile .acct .name{margin:2px 0 14px;font-size:12.5px}
+body.ws-mobile .acct .amt{font-size:20px}
+body.ws-mobile .acct .bank{font-size:9px;letter-spacing:.1em}
+
+/* cash-flow chart: six compact columns, never wider than the screen */
+body.ws-mobile .flow{gap:4px}
+body.ws-mobile .flow-bars{height:96px;gap:4px}
+body.ws-mobile .flow-bars i{width:9px}
+body.ws-mobile .flow-col .m{font-size:9px;letter-spacing:.06em}
+body.ws-mobile .legend{font-size:10.5px;gap:10px;flex-wrap:wrap}
+body.ws-mobile .chip{font-size:10.5px;padding:3px 8px}
+
+/* transaction rows: bigger targets, actions on their own line */
+body.ws-mobile .row{gap:10px;padding:12px 0;flex-wrap:wrap}
+body.ws-mobile .row .t{flex:1 1 auto;min-width:0}
+body.ws-mobile .row .t .a{font-size:13.5px}
+body.ws-mobile .row .amt{font-size:13.5px;margin-left:auto}
+body.ws-mobile .dot-ico{width:38px;height:38px;border-radius:12px}
+body.ws-mobile .x{font-size:12px;padding:8px 10px;border-radius:10px;min-width:36px;min-height:34px;display:inline-flex;align-items:center;justify-content:center}
+
+/* filters: search across the top, then two compact chips per row */
+body.ws-mobile .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+body.ws-mobile .filters > input[type=search]{grid-column:1/-1}
+body.ws-mobile .filters select,
+body.ws-mobile .filters input[type=date],
+body.ws-mobile .filters input[type=month]{width:100%;min-width:0}
+/* export / import live in Settings → Backups & restore on a phone */
+body.ws-mobile .filters .btn{display:none}
+body.ws-mobile .m-date{display:flex;flex-direction:column;gap:5px;min-width:0}
+body.ws-mobile .m-date > span{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);padding-left:2px}
+body.ws-mobile .m-date input{width:100%;min-width:0}
+body.ws-mobile .filters input,
+body.ws-mobile .filters select,
+body.ws-mobile select,
+body.ws-mobile input[type=text],
+body.ws-mobile input[type=number],
+body.ws-mobile input[type=date],
+body.ws-mobile input[type=month],
+body.ws-mobile input[type=search]{
+  font-size:16px;padding:13px 14px;border-radius:12px;min-height:48px;
+}
+body.ws-mobile select{padding-right:38px;background-position:calc(100% - 18px) 52%,calc(100% - 12px) 52%}
+body.ws-mobile .sumstrip{gap:10px;margin-bottom:10px}
+body.ws-mobile .sumstrip .btn{padding:9px 12px}
+
+/* section headers in views that put two buttons on one line */
+body.ws-mobile .sec > div{flex-wrap:wrap;justify-content:flex-end}
+body.ws-mobile .sec .btn{padding:9px 12px;font-size:12px}
+
+/* ------------------------------------------------------------- empty state */
+body.ws-mobile .empty{
+  padding:34px 16px;font-size:13px;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+body.ws-mobile .empty::before{
+  content:"◍";font-size:22px;color:var(--faint);opacity:.7;
+}
+
+/* -------------------------------------------------------------- bottom sheet */
+body.ws-mobile #modal{
+  align-items:flex-end;padding:0;z-index:40;
+  background:rgba(3,3,5,.6);backdrop-filter:blur(6px);
+}
+body.ws-mobile #modal .sheet{
+  width:100%;max-width:none;max-height:88dvh;
+  border-radius:26px 26px 0 0;border-bottom:0;border-left:0;border-right:0;
+  padding:10px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  transform:translateY(102%);transition:transform .26s cubic-bezier(.22,.9,.24,1);
+  box-shadow:0 -30px 60px -30px #000;
+}
+body.ws-mobile #modal.open .sheet{transform:translateY(0)}
+body.ws-mobile .sheet::before{
+  content:"";left:50%;top:8px;right:auto;width:40px;height:4px;margin-left:-20px;
+  border-radius:99px;background:var(--line-strong);opacity:1;
+}
+body.ws-mobile .sheet h3{
+  margin:14px 0 16px;font-size:16.5px;position:sticky;top:0;z-index:2;
+  padding:6px 0 12px;background:linear-gradient(180deg,var(--surface) 72%,transparent);
+}
+body.ws-mobile .sheet h3 .esc{display:none}
+body.ws-mobile .seg{margin-bottom:16px;padding:4px;border-radius:14px}
+body.ws-mobile .seg button{min-height:44px;font-size:13px;border-radius:11px}
+body.ws-mobile .f{margin-bottom:13px}
+body.ws-mobile .f label{font-size:10px;margin-bottom:6px}
+body.ws-mobile .two{gap:10px}
+body.ws-mobile .sw button{width:36px;height:36px}
+body.ws-mobile .btns{
+  position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom, 0px));z-index:3;
+  gap:10px;margin:16px -18px 0;padding:12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  background:linear-gradient(180deg,transparent,var(--surface) 22%);
+}
+body.ws-mobile .btns button{min-height:52px;border-radius:14px;font-size:15px;font-weight:600}
+
+/* the amount field of the transaction sheet, marked by mobile.js */
+body.ws-mobile .m-amount-wrap{
+  position:relative;border:1px solid var(--line-strong);border-radius:16px;
+  background:var(--surface-2);padding:10px 14px;margin-bottom:14px;
+  transition:border-color .16s,box-shadow .16s;
+}
+body.ws-mobile .m-amount-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+body.ws-mobile .m-amount-wrap .m-amount-label{
+  font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);
+}
+body.ws-mobile .m-amount-wrap .m-amount-row{display:flex;align-items:baseline;gap:6px}
+body.ws-mobile .m-amount-wrap .m-cur{
+  font-family:var(--font-display);font-size:20px;color:var(--gold);font-weight:500;
+}
+body.ws-mobile .m-amount-wrap input{
+  border:0 !important;background:transparent !important;box-shadow:none !important;
+  padding:2px 0 !important;min-height:0 !important;font-size:34px !important;
+  font-family:var(--font-display) !important;font-weight:600;letter-spacing:-.02em;
+  width:100%;color:var(--text);
+}
+body.ws-mobile .m-amount-wrap input::-webkit-outer-spin-button,
+body.ws-mobile .m-amount-wrap input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+/* --------------------------------------------------------------- more sheet */
+.m-more{position:fixed;inset:0;z-index:45;display:none}
+.m-more.open{display:block}
+.m-more .veil{position:absolute;inset:0;background:rgba(3,3,5,.6);backdrop-filter:blur(6px)}
+.m-more .panel{
+  position:absolute;left:0;right:0;bottom:0;max-height:86dvh;overflow:auto;
+  background:var(--surface);border-radius:26px 26px 0 0;border-top:1px solid var(--line-strong);
+  padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));
+  transform:translateY(100%);transition:transform .26s cubic-bezier(.22,.9,.24,1);
+}
+.m-more.open .panel{transform:translateY(0)}
+.m-more h4{
+  margin:0 0 4px;font-family:var(--font-display);font-size:16px;font-weight:600;letter-spacing:-.02em;
+}
+.m-more p{margin:0 0 14px;font-size:12px;color:var(--muted)}
+.m-more .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
+.m-more .grid2 button{
+  display:flex;align-items:center;gap:10px;padding:13px 12px;border-radius:14px;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--text-2);
+  font-size:12.5px;text-align:left;min-height:52px;
+}
+.m-more .grid2 button:active{background:var(--surface-3)}
+.m-more .grid2 button.on{border-color:var(--accent);color:var(--text);background:var(--accent-soft)}
+.m-more .grid2 button i{font-style:normal;font-size:15px;color:var(--accent)}
+.m-more .m-close{width:100%;min-height:50px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line-strong);font-size:14px;font-weight:500}
+
+/* -------------------------------------------------------------- boot / toast */
+#ws-boot{
+  position:fixed;inset:0;z-index:60;display:grid;place-items:center;
+  background:var(--bg,#08080A);transition:opacity .28s ease;
+}
+#ws-boot.done{opacity:0;pointer-events:none}
+#ws-boot .b-wrap{display:flex;flex-direction:column;align-items:center;gap:16px}
+#ws-boot .b-mark{
+  width:56px;height:56px;border-radius:18px;display:grid;place-items:center;
+  background:linear-gradient(140deg,#CDEF6E 0%,#E8D3A9 78%);color:#0A0A0B;
+  font:700 24px/1 var(--font-display);letter-spacing:-.04em;
+  box-shadow:0 0 0 1px rgba(255,255,255,.16) inset,0 18px 40px -20px rgba(205,239,110,.6);
+}
+#ws-boot .b-name{font-family:var(--font-display);font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text,#F4F3EE)}
+#ws-boot .b-spin{
+  width:22px;height:22px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.14);border-top-color:#CDEF6E;
+  animation:ws-spin .8s linear infinite;
+}
+@keyframes ws-spin{to{transform:rotate(360deg)}}
+
+#ws-toast{
+  position:fixed;left:14px;right:14px;z-index:70;
+  bottom:calc(var(--ws-bottom, 62px) + 78px);
+  padding:13px 16px;border-radius:14px;font-size:13px;line-height:1.45;
+  background:var(--surface-3,#1B1B21);color:var(--text,#F4F3EE);
+  border:1px solid var(--line-strong,rgba(255,255,255,.14));
+  box-shadow:0 22px 44px -22px #000;
+  transform:translateY(14px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;
+}
+#ws-toast.show{opacity:1;transform:translateY(0)}
+#ws-toast.error{border-color:rgba(255,143,123,.5);color:var(--coral,#FF8F7B)}
+
+/* ----------------------------------------------------------- data screen */
+.m-data{display:flex;flex-direction:column;gap:10px}
+.m-data .m-row{
+  display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:14px;
+  border:1px solid var(--line);background:var(--surface-2);
+}
+.m-data .m-row .txt{flex:1;min-width:0}
+.m-data .m-row .txt b{display:block;font-size:13px;font-weight:500;color:var(--text)}
+.m-data .m-row .txt span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.m-data .m-row button{
+  flex:none;min-height:38px;padding:8px 13px;border-radius:11px;font-size:12.5px;font-weight:500;
+  border:1px solid var(--line-strong);background:var(--surface-3);color:var(--text);
+}
+.m-data .m-row button.pri{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:600}
+.m-data .m-note{font-size:11.5px;color:var(--faint);padding:2px 4px 0;line-height:1.5}
+.m-switch{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);
+}
+.m-switch .txt b{display:block;font-size:13px;font-weight:500}
+.m-switch .txt span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.m-switch input{width:46px;height:27px;flex:none;appearance:none;border-radius:99px;background:var(--surface-3);position:relative;transition:background .18s;border:1px solid var(--line-strong)}
+.m-switch input::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:transform .18s,background .18s}
+.m-switch input:checked{background:var(--accent-soft);border-color:var(--accent)}
+.m-switch input:checked::after{transform:translateX(19px);background:var(--accent)}
+
+/* settings cards get a little air on a phone */
+body.ws-mobile #app > .card{margin-bottom:10px}
+body.ws-mobile .row label{font-size:12px;gap:8px}
+
+/* landscape: the bars stay but the sheet gets shorter */
+@media (orientation:landscape) and (max-height:520px){
+  body.ws-mobile #modal .sheet{max-height:96dvh}
+  body.ws-mobile .hero .bal{font-size:32px}
+  body.ws-mobile .flow-bars{height:74px}
+  body.ws-mobile .m-fab{height:46px}
+}
+
+/* very small phones */
+@media (max-width:340px){
+  body.ws-mobile main{padding-left:12px;padding-right:12px}
+  body.ws-mobile .m-tab button{font-size:9px}
+  body.ws-mobile .kpi .v{font-size:15px}
+  .m-quick{grid-template-columns:1fr}
+}
+
+/* wide phones and small tablets: two-up cards again */
+@media (min-width:620px){
+  body.ws-mobile main{padding-left:22px;padding-right:22px}
+  body.ws-mobile .grid.g-auto{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  body.ws-mobile .kpis{grid-template-columns:repeat(4,1fr)}
+  body.ws-mobile .kpi + .kpi{border-left:1px solid var(--line)}
+  body.ws-mobile .filters select,body.ws-mobile .filters input[type=date]{flex:1 1 46%;width:auto}
+  .m-quick{grid-template-columns:1fr 1fr}
+}
+
+@media (prefers-reduced-motion: reduce){
+  body.ws-mobile #modal .sheet,.m-more .panel{transition:none}
+  #ws-boot .b-spin{animation-duration:2s}
+}
+
+/* The mobile chrome only exists when the shell is in phone mode. */
+body:not(.ws-mobile) .m-top,
+body:not(.ws-mobile) .m-tab,
+body:not(.ws-mobile) .m-fab,
+body:not(.ws-mobile) .m-more{display:none}
+
+/* Settings and other non-ledger screens don't need the floating add button. */
+body.ws-mobile:not(.with-fab) .m-fab{display:none}

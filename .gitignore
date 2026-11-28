@@ -4,3 +4,15 @@ dist/
 *.log
 preview.png
 .tmp-art/
+
+# Android / Capacitor build output
+www/
+android/keystore.properties
+*.jks
+*.keystore
+android/local.properties
+android/.gradle/
+android/app/build/
+
+# Local screenshots from the mobile smoke test
+screenshots/

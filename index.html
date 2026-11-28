@@ -462,7 +462,7 @@ select{
     <div class="brand">
       <div class="mark">W</div>
       <div>
-        <div class="word">WiseSpend <span class="tag">2.1</span></div>
+        <div class="word">WiseSpend <span class="tag">2.2</span></div>
         <span class="sub">Finance tracker</span>
       </div>
     </div>
@@ -479,7 +479,7 @@ select{
           <svg viewBox="0 0 24 24"><path d="M12 3v1.5M12 19.5V21M4.2 4.2l1 1M18.8 18.8l1 1M3 12h1.5M19.5 12H21M4.2 19.8l1-1M18.8 5.2l1-1"/><circle cx="12" cy="12" r="3.6"/></svg>
         </button>
         <div class="currency"><span>Currency</span><b>INR ₹</b></div>
-        <div class="version" id="version">WiseSpend <b>v2.1.0</b></div>
+        <div class="version" id="version">WiseSpend <b>v2.2.0</b></div>
       </div>
     </div>
   </aside>
@@ -535,9 +535,47 @@ const seed = () => ({
 
 /* ---------- state (migrates Sable 1.x data) ---------- */
 const KEY = 'wisespend-v2';
-let S;
-try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('sable-v1')); } catch(e) {}
-S = S || seed();
+const SNAPSHOT_KEY = 'wisespend-backups';
+let S, BOOT_NOTE = '';
+/*
+ * Opening the ledger is deliberately forgiving. A store that cannot be parsed
+ * is kept under its own key before anything else happens, and if it is beyond
+ * repair the newest rotating snapshot that still looks like a ledger is opened
+ * instead. Nothing here can silently throw records away.
+ */
+function openStore(){
+  let raw = null;
+  try { raw = localStorage.getItem(KEY) || localStorage.getItem('sable-v1'); } catch(e) {}
+  let parsed = null;
+  if (raw) { try { parsed = JSON.parse(raw); } catch(e) { parsed = null; } }
+  if (Calc.isStore(parsed)) return parsed;
+
+  if (raw && !parsed) {
+    // keep the unreadable text so it can still be inspected or sent for help
+    try {
+      const keep = 'wisespend-corrupt-' + new Date().toISOString().replace(/[:.]/g, '-');
+      if (!localStorage.getItem(keep)) localStorage.setItem(keep, raw);
+      BOOT_NOTE = 'The saved ledger could not be read. A copy was kept on this device.';
+    } catch(e) {}
+  }
+
+  try {
+    const snaps = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || '[]');
+    for (const snap of Array.isArray(snaps) ? snaps : []) {
+      if (snap && Calc.isStore(snap.data)) {
+        BOOT_NOTE = 'Recovered from the local snapshot saved ' + new Date(snap.at).toLocaleString() + '.';
+        return snap.data;
+      }
+    }
+  } catch(e) {}
+
+  if (raw && parsed) {
+    BOOT_NOTE = 'The saved ledger was incomplete; the missing lists were restored empty.';
+    return parsed;
+  }
+  return seed();
+}
+S = openStore();
 S.prefs = Object.assign({theme:'dark',accent:'lime',currency:'INR',symbol:'₹',locale:'en-IN'}, S.prefs || {});
 if (!ACCENTS[S.prefs.accent]) S.prefs.accent = 'lime';
 S.budgets = Array.isArray(S.budgets) ? S.budgets : [];
@@ -547,8 +585,14 @@ S.reminders = Array.isArray(S.reminders) ? S.reminders : [];
 S.loans = Array.isArray(S.loans) ? S.loans : [];
 S.assets = Array.isArray(S.assets) ? S.assets : [];
 S.liabilities = Array.isArray(S.liabilities) ? S.liabilities : [];
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} try { const b = JSON.parse(localStorage.getItem('wisespend-backups') || '[]'); b.unshift({at:new Date().toISOString(), data:JSON.parse(JSON.stringify(S))}); while (b.length > 5) b.pop(); localStorage.setItem('wisespend-backups', JSON.stringify(b)); } catch(e) {} };
-const VERSION = new URLSearchParams(location.search).get('v') || '2.1.0';
+const save = () => {
+  let problem = null;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) { problem = e; }
+  try { const b = JSON.parse(localStorage.getItem(SNAPSHOT_KEY) || '[]'); b.unshift({at:new Date().toISOString(), data:JSON.parse(JSON.stringify(S))}); while (b.length > 5) b.pop(); localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(b)); } catch(e) {}
+  // the mobile layer mirrors every save to the device filesystem
+  try { document.dispatchEvent(new CustomEvent('wisespend:save', {detail:{problem: problem ? String(problem && problem.name || 'error') : null}})); } catch(e) {}
+};
+const VERSION = new URLSearchParams(location.search).get('v') || '2.2.0';
 
 let view = 'home', F = {acc:'', cat:'', type:'', q:'', from:'', to:'', month:'', sort:'newest'}, armed = null, pick = P[0], ttype = 'expense', editId = null, lastDeleted = null, undoTimer = null;
 
@@ -621,13 +665,20 @@ function render(){
   $('#notice').innerHTML = noticeHTML();
   $('#app').innerHTML = ({home, tx:txView, acc:accountsView, cat:catsView, bud:budgetsView, goals:goalsView, rec:recurringView, insights:insightsView, forecast:forecastView, nw:networthView, cal:calendarView, settings:settingsView})[view]();
   applyPrefs();
+  // lets the mobile shell (/mobile) adjust this view without editing it
+  try { document.dispatchEvent(new CustomEvent('wisespend:render', {detail:{view}})); } catch(e) {}
 }
 
 function noticeHTML(){
+  const boot = BOOT_NOTE ? `<div class="banner">
+    <span class="ico">✦</span>
+    <div class="body"><b>Data recovered</b> <span>${esc(BOOT_NOTE)}</span></div>
+    <button data-dismiss-boot>Got it</button>
+  </div>` : '';
   const p = S.prefs;
-  if (!p.importedAt || p.importedSeen) return '';
+  if (!p.importedAt || p.importedSeen) return boot;
   const n = +p.importedCount || 0;
-  return `<div class="banner">
+  return boot + `<div class="banner">
     <span class="ico">✦</span>
     <div class="body"><b>Recovered from Sable</b> <span>${n} transaction${n===1?'':'s'}, ${S.accounts.length} account${S.accounts.length===1?'':'s'} and ${S.cats.length} categories carried over.</span></div>
     <button data-dismiss-note>Got it</button>
@@ -1185,6 +1236,9 @@ function saveForm(k){
 function openEditTx(id){ editId = id; const t = S.tx.find(x => x.id === id); if (t) ttype = t.type; txModal(); }
 function undoDelete(){ if (!lastDeleted) return; S.tx.splice(lastDeleted.idx, 0, lastDeleted.tx); lastDeleted = null; if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; } save(); render(); }
 function downloadFile(name, content, type){
+  // Capacitor has no download folder to write into, so the platform layer
+  // takes the file (share sheet / filesystem) when it is present.
+  if (window.WSPlatform && WSPlatform.saveFile) { WSPlatform.saveFile(name, content, type); return; }
   const blob = new Blob([content], {type});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 1000);
@@ -1207,24 +1261,31 @@ function handleImportFile(kind, name, text){
   importCSV(text, name);
 }
 function importJSON(text, name){
-  let parsed;
-  try { parsed = JSON.parse(text); } catch(e) { alert('Invalid JSON: ' + e.message); return; }
-  const data = parsed.data || parsed;
-  if (!data || !Array.isArray(data.accounts) || !Array.isArray(data.cats) || !Array.isArray(data.tx)) {
-    alert('Invalid backup: missing accounts/categories/transactions.'); return;
-  }
-  const counts = `Accounts: ${data.accounts.length}, Categories: ${data.cats.length}, Transactions: ${data.tx.length}`;
-  const ok = confirm(`Import backup "${name}"?\n\n${counts}\n\nThis will MERGE into your current data (by id). Cancel to abort.`);
+  const read = Calc.readBackup(text);
+  if (!read.ok) { alert('Could not restore this backup.\n\n' + read.error); return; }
+  const data = read.data;
+  const rej = read.rejected;
+  const counts = `Accounts: ${read.counts.accounts}, Categories: ${read.counts.cats}, Transactions: ${read.counts.tx}`;
+  const rejected = (rej.accounts + rej.cats + rej.tx) > 0
+    ? `\nUnreadable records skipped: ${rej.accounts} account(s), ${rej.cats} category(ies), ${rej.tx} transaction(s)`
+    : '';
+  const ok = confirm(`Restore backup "${name}"?\n\n${counts}${rejected}\n\nThis MERGES into your current records, matching by id and content. Nothing is deleted or overwritten.`);
   if (!ok) return;
-  const accIds = new Set(S.accounts.map(a=>a.id));
-  const catIds = new Set(S.cats.map(c=>c.id));
-  const txIds = new Set(S.tx.map(t=>t.id));
-  data.accounts.forEach(a=>{ if(a&&a.id&&!accIds.has(a.id)){ S.accounts.push(Object.assign({},a)); accIds.add(a.id);} });
-  data.cats.forEach(c=>{ if(c&&c.id&&!catIds.has(c.id)){ S.cats.push(Object.assign({},c)); catIds.add(c.id);} });
-  data.tx.forEach(t=>{ if(t&&t.id&&!txIds.has(t.id)){ S.tx.push(Object.assign({},t)); txIds.add(t.id);} });
+  // mergeStores is shared with the Android restore screen; it never rewrites
+  // an existing record and skips anything already present.
+  const merged = Calc.mergeStores(S, data);
+  S = merged.data;
+  const added = merged.added;
+  const skipped = merged.skipped;
+  if (added.accounts + added.cats + added.tx + added.lists === 0) {
+    save(); render();
+    alert('Nothing new in that backup — every record in it is already in WiseSpend.');
+    return;
+  }
   if (data.prefs) S.prefs = Object.assign({}, S.prefs, data.prefs);
   save(); render();
-  alert('Import complete.');
+  alert(`Restore complete.\n\nAdded ${added.tx} transaction(s), ${added.accounts} account(s), ${added.cats} category(ies).\n` +
+    `Already present, skipped ${skipped.tx} transaction(s), ${skipped.accounts} account(s), ${skipped.cats} category(ies).`);
 }
 function importCSV(text, name){
   const lines = text.split(/\r?\n/).filter(l => l.trim());
@@ -1459,6 +1520,7 @@ document.addEventListener('click', e => {
   if (d.t) { ttype = d.t; return txModal(); }
   if (d.c) { pick = d.c; document.querySelectorAll('.sw button[data-c]').forEach(x => x.classList.toggle('on', x.dataset.c === pick)); return; }
   if ('dismissNote' in d) { S.prefs.importedSeen = true; save(); render(); return; }
+  if ('dismissBoot' in d) { BOOT_NOTE = ''; render(); return; }
   if (d.save) return saveForm(d.save);
   if (d.savebudget) return saveBudget();
   if (d.savegoal) return saveGoal();
@@ -1552,6 +1614,29 @@ document.addEventListener('keydown', e => {
 applyPrefs();
 const verEl = $('#version');
 if (verEl) verEl.innerHTML = `WiseSpend <b>v${esc(VERSION)}</b>`;
+
+/*
+ * The one public surface of the shared frontend. Desktop uses the app as-is;
+ * the Capacitor shell (mobile/mobile.js) drives it through this object and the
+ * wisespend:* events, so nothing Android-specific lives in the app itself.
+ */
+window.WiseSpend = {
+  version: VERSION,
+  titles: TITLES,
+  get data(){ return S; },
+  get view(){ return view; },
+  get bootNote(){ return BOOT_NOTE; },
+  go(v){ if (TITLES[v]) { view = v; armed = null; render(); } },
+  render, save, open, close, applyPrefs,
+  addTransaction(){ ttype = 'expense'; txModal(); },
+  exportCSV, backupJSON, triggerImport,
+  importJSON, importCSV,
+  readBackup: text => Calc.readBackup(text),
+  mergeStores: (inc) => Calc.mergeStores(S, inc),
+  replace(data){ S = data; save(); render(); },
+  today: todayStr,
+  money: fmt2
+};
 
 /* the Sable 1.x store, staged by main.js and handed over by preload.js */
 if (window.wisespendLegacy) {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- WiseSpend palette: near-black shell, lime primary -->
+    <color name="colorPrimary">#CDEF6E</color>
+    <color name="colorPrimaryDark">#08080A</color>
+    <color name="colorAccent">#CDEF6E</color>
+    <color name="wisespend_background">#08080A</color>
+    <color name="wisespend_ink">#0A0A0B</color>
+    <color name="splash_background">#08080A</color>
+</resources>

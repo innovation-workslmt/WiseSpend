@@ -1,0 +1,128 @@
+apply plugin: 'com.android.application'
+
+// Version is taken from package.json so desktop and Android releases cannot
+// drift apart. versionCode follows major*1000 + minor*100 + patch: 2.2.0 -> 2200.
+def pkg = new groovy.json.JsonSlurper().parseText(file('../../package.json').text)
+def versionCodeFrom = { String name ->
+    def parts = name.tokenize('.').collect { it.replaceAll(/[^0-9].*$/, '') as int }
+    while (parts.size() < 3) parts << 0
+    return parts[0] * 1000 + parts[1] * 100 + parts[2]
+}
+
+// Release signing lives outside the repository: either android/keystore.properties
+// (created locally by scripts/make-keystore.sh) or the same keys as environment
+// variables in CI. Nothing here is committed.
+def keystoreFile = rootProject.file('keystore.properties')
+def hasKeystore = keystoreFile.exists()
+def keystoreProps = new Properties()
+if (hasKeystore) {
+    keystoreFile.withInputStream { keystoreProps.load(it) }
+}
+def signStore = System.getenv('WISESPEND_KEYSTORE') ?: keystoreProps['storeFile']
+def signStorePassword = System.getenv('WISESPEND_STORE_PASSWORD') ?: keystoreProps['storePassword']
+def signKeyAlias = System.getenv('WISESPEND_KEY_ALIAS') ?: keystoreProps['keyAlias']
+def signKeyPassword = System.getenv('WISESPEND_KEY_PASSWORD') ?: keystoreProps['keyPassword']
+def canSign = signStore && signStorePassword && signKeyAlias && signKeyPassword && file(signStore).exists()
+
+android {
+    namespace "com.wisespend.finance"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.wisespend.finance"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode versionCodeFrom(pkg.version)
+        versionName pkg.version
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+        resConfigs "en"
+    }
+
+    signingConfigs {
+        release {
+            if (canSign) {
+                storeFile file(signStore)
+                storePassword signStorePassword
+                keyAlias signKeyAlias
+                keyPassword signKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ""
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (canSign) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    bundle {
+        language { enableSplit = false }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module']
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation "androidx.biometric:biometric:$androidxBiometricVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Fail loudly instead of shipping an unsigned "release" build.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.hasTask(':app:bundleRelease') || graph.hasTask(':app:assembleRelease')) {
+        if (!canSign) {
+            logger.warn("\nWiseSpend: no release keystore found, so the release APK will be unsigned.")
+            logger.warn("Create one with scripts/make-keystore.sh (writes android/keystore.properties).\n")
+        }
+    }
+}

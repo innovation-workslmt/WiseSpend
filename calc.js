@@ -123,6 +123,182 @@
     return { assets: totalAssets, liabilities: totalLiabilities, net: totalAssets - totalLiabilities };
   }
 
+  /* ----------------------------------------------------------------
+     Backups
+     Shared by the desktop import sheet and the Android restore screen,
+     so a backup written on one platform is read the same way on the other.
+     Everything here is additive: a restore never overwrites the ledger it
+     is merged into, and never invents a record that fails validation.
+     ---------------------------------------------------------------- */
+
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  var LIST_KEYS = ['budgets', 'goals', 'recurring', 'reminders', 'loans', 'assets', 'liabilities'];
+  var TYPES = { income: 1, expense: 1, transfer: 1 };
+
+  function str(value, max) {
+    return typeof value === 'string' ? value.slice(0, max || 200) : '';
+  }
+
+  function cleanAccount(a) {
+    if (!a || typeof a !== 'object') return null;
+    var id = str(a.id, 80);
+    if (!id) return null;
+    return {
+      id: id,
+      name: str(a.name, 60) || 'Account',
+      bank: str(a.bank, 60) || 'Bank',
+      type: str(a.type, 20) || 'other',
+      open: num(a.open),
+      color: str(a.color, 20) || '#79E2AF'
+    };
+  }
+
+  function cleanCategory(c) {
+    if (!c || typeof c !== 'object') return null;
+    var id = str(c.id, 80);
+    if (!id) return null;
+    return {
+      id: id,
+      name: str(c.name, 60) || 'Category',
+      emoji: str(c.emoji, 8) || '•',
+      type: c.type === 'income' ? 'income' : 'expense',
+      color: str(c.color, 20) || '#CDEF6E',
+      essential: !!c.essential
+    };
+  }
+
+  function cleanTx(t) {
+    if (!t || typeof t !== 'object') return null;
+    var id = str(t.id, 80);
+    var type = String(t.type || '');
+    var amount = num(t.amount);
+    var date = str(t.date, 10);
+    if (!id || !TYPES[type] || !(amount > 0) || !DATE_RE.test(date)) return null;
+    return {
+      id: id,
+      type: type,
+      amount: amount,
+      date: date,
+      acc: str(t.acc, 80),
+      to: type === 'transfer' ? str(t.to, 80) : '',
+      cat: type === 'transfer' ? '' : str(t.cat, 80),
+      note: str(t.note, 200)
+    };
+  }
+
+  // A stable description of a transaction's content, used to notice the same
+  // record arriving twice under two ids (a re-export, a restore on a second
+  // device, the same backup imported again after a reinstall).
+  function fingerprint(t) {
+    return [t.date, t.type, num(t.amount).toFixed(2), str(t.acc, 80), str(t.to, 80), str(t.cat, 80), str(t.note, 200)].join('|');
+  }
+
+  // Reads a backup file's text. Returns { ok, error, data, counts, rejected }.
+  // data is a fully normalised store fragment; rejected counts records that
+  // failed validation (they are dropped, never added).
+  function readBackup(text) {
+    var parsed;
+    try { parsed = typeof text === 'string' ? JSON.parse(text) : text; }
+    catch (e) { return { ok: false, error: 'That file is not valid JSON.' }; }
+    if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'That backup is empty.' };
+
+    var source = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+    if (!Array.isArray(source.accounts) || !Array.isArray(source.tx)) {
+      return { ok: false, error: 'That backup has no accounts or transactions — it is not a WiseSpend backup.' };
+    }
+    if (!Array.isArray(source.cats)) return { ok: false, error: 'That backup is incomplete: its categories are missing.' };
+
+    var data = {
+      accounts: [], cats: [], tx: [],
+      prefs: source.prefs && typeof source.prefs === 'object' ? source.prefs : {}
+    };
+    var rejected = { accounts: 0, cats: 0, tx: 0 };
+
+    source.accounts.forEach(function (a) { var c = cleanAccount(a); if (c) data.accounts.push(c); else rejected.accounts++; });
+    source.cats.forEach(function (c) { var v = cleanCategory(c); if (v) data.cats.push(v); else rejected.cats++; });
+    source.tx.forEach(function (t) { var v = cleanTx(t); if (v) data.tx.push(v); else rejected.tx++; });
+    LIST_KEYS.forEach(function (key) {
+      data[key] = Array.isArray(source[key]) ? source[key].filter(function (x) { return x && typeof x === 'object' && str(x.id, 80); }) : [];
+    });
+
+    if (!data.accounts.length || !data.tx.length) {
+      return { ok: false, error: 'That backup contains no usable accounts or transactions.' };
+    }
+
+    return { ok: true, data: data, rejected: rejected, counts: {
+      accounts: data.accounts.length, cats: data.cats.length, tx: data.tx.length
+    } };
+  }
+
+  // Adds a validated backup to a store without touching what is already there.
+  // Accounts, categories and every other list are matched by id; transactions
+  // are matched by id *and* by content, so a restore cannot duplicate records.
+  function mergeStores(current, incoming) {
+    var base = current || {};
+    var add = incoming || {};
+    var out = {};
+    Object.keys(base).forEach(function (k) { out[k] = base[k]; });
+    ['accounts', 'cats', 'tx'].concat(LIST_KEYS).forEach(function (k) {
+      out[k] = Array.isArray(base[k]) ? base[k].slice() : [];
+    });
+
+    var added = { accounts: 0, cats: 0, tx: 0, lists: 0 };
+    var skipped = { accounts: 0, cats: 0, tx: 0, lists: 0 };
+
+    var mergeById = function (key, items, bucket) {
+      var seen = {};
+      out[key].forEach(function (x) { if (x && x.id) seen[x.id] = true; });
+      (items || []).forEach(function (x) {
+        if (!x) return;
+        if (x.id && seen[x.id]) { skipped[bucket]++; return; }
+        if (x.id) seen[x.id] = true;
+        out[key].push(Object.assign({}, x));
+        added[bucket]++;
+      });
+    };
+
+    mergeById('accounts', add.accounts, 'accounts');
+    mergeById('cats', add.cats, 'cats');
+
+    var seenIds = {};
+    var seenFp = {};
+    out.tx.forEach(function (t) {
+      if (!t) return;
+      if (t.id) seenIds[t.id] = true;
+      seenFp[fingerprint(t)] = true;
+    });
+    (add.tx || []).forEach(function (t) {
+      if (!t) return;
+      var fp = fingerprint(t);
+      if ((t.id && seenIds[t.id]) || seenFp[fp]) { skipped.tx++; return; }
+      if (t.id) seenIds[t.id] = true;
+      seenFp[fp] = true;
+      out.tx.push(Object.assign({}, t));
+      added.tx++;
+    });
+
+    LIST_KEYS.forEach(function (key) { mergeById(key, add[key], 'lists'); });
+
+    if (add.prefs && typeof add.prefs === 'object') {
+      out.prefs = Object.assign({}, base.prefs || {});
+      Object.keys(add.prefs).forEach(function (k) {
+        var v = add.prefs[k];
+        if (v === undefined || v === null) return;
+        if (typeof v === 'object') return;
+        out.prefs[k] = v;
+      });
+    }
+
+    return { data: out, added: added, skipped: skipped };
+  }
+
+  // True when a parsed store is structurally usable. Used at boot to decide
+  // whether the stored ledger can be opened at all or a snapshot is needed.
+  function isStore(value) {
+    return !!value && typeof value === 'object' &&
+      Array.isArray(value.accounts) && Array.isArray(value.cats) && Array.isArray(value.tx);
+  }
+
   return {
     balance: balance,
     totalBalance: totalBalance,
@@ -132,6 +308,10 @@
     goalProgress: goalProgress,
     recurringMonthly: recurringMonthly,
     forecast: forecast,
-    netWorth: netWorth
+    netWorth: netWorth,
+    isStore: isStore,
+    fingerprint: fingerprint,
+    readBackup: readBackup,
+    mergeStores: mergeStores
   };
 });

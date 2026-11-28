@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- WiseSpend writes backups to files/exports and shares them from here -->
+    <files-path name="wisespend_files" path="." />
+    <files-path name="wisespend_exports" path="exports/" />
+    <cache-path name="wisespend_cache" path="." />
+</paths>

@@ -1,7 +1,7 @@
 {
   "name": "wisespend",
   "productName": "WiseSpend",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "WiseSpend — a premium minimalist finance tracker for income, expenses, transfers and accounts",
   "author": "WiseSpend contributors",
   "license": "MIT",
@@ -11,27 +11,71 @@
     "test": "node --test test/calc.test.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
-    "dist:mac": "electron-builder --mac"
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux",
+    "android:web": "node scripts/sync-web.js",
+    "android:sync": "node scripts/sync-web.js && cap sync android",
+    "android:open": "cap open android",
+    "android:debug": "npm run android:sync && cd android && gradlew.bat assembleDebug",
+    "android:release": "npm run android:sync && cd android && gradlew.bat assembleRelease",
+    "android:bundle": "npm run android:sync && cd android && gradlew.bat bundleRelease",
+    "android:assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-assets.ps1"
   },
   "build": {
     "appId": "com.wisespend.finance",
     "productName": "WiseSpend",
     "icon": "assets/icon.png",
-    "files": ["main.js", "preload.js", "index.html", "calc.js", "legacy-read.html", "package.json", "assets/icon.png"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "calc.js",
+      "legacy-read.html",
+      "package.json",
+      "assets/icon.png"
+    ],
     "win": {
       "target": "nsis",
       "icon": "assets/icon.png",
       "artifactName": "WiseSpend-Setup-${version}.${ext}"
     },
     "mac": {
-      "target": { "target": "dmg", "arch": ["x64", "arm64"] },
+      "target": {
+        "target": "dmg",
+        "arch": [
+          "x64",
+          "arm64"
+        ]
+      },
       "category": "public.app-category.finance",
       "icon": "assets/icon.png",
       "artifactName": "WiseSpend-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "icon": "assets/icon.png",
+      "artifactName": "WiseSpend-${version}.${ext}"
     }
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "electron": "^33.0.0",
     "electron-builder": "^25.0.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/haptics": "^7.0.5",
+    "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/local-notifications": "^7.0.7",
+    "@capacitor/share": "^7.0.4",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6"
   }
 }

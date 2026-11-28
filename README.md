@@ -4,15 +4,44 @@
 
 <p align="center">
   A premium, minimalist personal finance tracker for income, expenses, transfers and accounts.<br>
-  Black interface, lime accent, champagne gold details. Desktop app for Windows and Mac.<br>
-  No account, no cloud, no tracking — your data stays on your computer.
+  Black interface, lime accent, champagne gold details. Windows, macOS, Linux and Android.<br>
+  No account, no cloud, no tracking — your data stays on your device.
 </p>
 
 <p align="center">
-  <sub><b>Version 2.1.0</b> · previously released as <b>Sable</b></sub>
+  <sub><b>Version 2.2.0</b> · previously released as <b>Sable</b></sub>
 </p>
 
 ---
+
+## What's new in 2.2
+
+2.2 puts WiseSpend on a phone. The same `index.html`, the same `calc.js`, the same records and the
+same features — wrapped in Capacitor, with a phone layout of its own and a data-safety layer that
+matters more on a device you could drop in a river.
+
+- **A real Android app.** `com.wisespend.finance`, minSdk 23, targetSdk 35, built from this repository
+  with Capacitor. No remote site is loaded: the whole app is inside the APK, and the release APK is
+  built **without the INTERNET permission**, so it cannot phone home even by accident.
+- **A mobile interface, not a shrunken desktop one.** Bottom navigation (Overview, Transactions,
+  Budgets, Insights, Accounts), a floating **Add** button, a bottom-sheet entry form with a large
+  amount field, compact KPI cards, quick tiles for budgets and goals, and a "More" sheet for goals,
+  recurring, forecast, net worth, calendar, categories and settings. Safe areas, keyboard-aware
+  scrolling, haptic feedback, dark and light themes.
+- **Data that survives.** The WebView store is still the app's own ledger, but every save is mirrored
+  to the app's private files (`WiseSpend/wisespend-ledger.json`) plus five rotating snapshots, and a
+  recovery boot path restores the ledger if the WebView store is ever cleared or corrupted. Android
+  auto-backup includes both copies.
+- **Backups you can actually move.** JSON export through the Android share sheet (Drive, Files, mail),
+  JSON restore by picking a file, CSV export, and an "On this device" panel that can restore any of
+  the rolling copies. Restores **merge**: they never overwrite the ledger that is already there, and
+  the same transaction arriving twice is detected by id *and* by content.
+- **Native touches that earn their place.** Splash screen and adaptive icon from the existing artwork,
+  status-bar styling that follows the theme, bill reminders for the next 30 days of recurring
+  payments, and an optional app lock that uses the phone's own fingerprint/face/PIN — WiseSpend never
+  stores a password or any biometric data.
+
+See [Android](#android) for the build and signing steps.
 
 ## What's new in 2.1
 
@@ -379,31 +408,156 @@ Repo setting needed once: **Settings → Actions → General → Workflow permis
 
 ## How it is built
 
-One `index.html` with inline CSS and vanilla JavaScript, wrapped in Electron by `main.js`.
-No framework, no build step, no server. The money maths is a separate plain-JS module so it can be tested.
+One `index.html` with inline CSS and vanilla JavaScript. The money maths is a separate plain-JS module
+so it can be tested. Two thin shells share those files:
+
+- **Electron** (`main.js` + `preload.js`) for Windows, macOS and Linux. Unchanged in 2.2.
+- **Capacitor** (`mobile/`, `android/`) for Android.
+
+The shared frontend never talks to a plugin or to Electron. It calls `window.WSPlatform`, which is
+provided by `mobile/platform.js` on a phone and is simply absent on the desktop, where the existing
+`preload.js` path still applies.
 
 ```
 WiseSpend/
 ├── .github/workflows/release.yml
 ├── assets/          icon, wordmark and the screenshots above
-├── calc.js          balances, budgets, goals, recurring, forecast, net worth
+├── calc.js          balances, budgets, goals, recurring, forecast, net worth, backup merge
 ├── index.html       the entire app
 ├── legacy-read.html blank page used to read an old Sable profile
 ├── main.js          Electron window + the Sable upgrade path
 ├── preload.js       hands the staged Sable store to the app
+├── mobile/
+│   ├── platform.js  the only file that touches Capacitor plugins
+│   ├── mobile.js    phone shell: tab bar, sheets, settings, back button
+│   ├── mobile.css   the phone layout, scoped to body.ws-mobile
+│   └── fonts/       Inter + Space Grotesk, bundled (no Google Fonts request)
+├── scripts/
+│   ├── sync-web.js          builds www/ from the files above
+│   ├── serve-www.js         serves www/ for a browser look at 390px
+│   ├── android-assets.ps1   icons, adaptive icon, splash, notification icon
+│   ├── make-keystore.sh     creates the release keystore outside the repo
+│   └── fetch-fonts.js       one-time font downloader
+├── android/         the Capacitor Android project (Gradle, icons, signing)
 ├── test/            node:test suites for calc.js
 ├── package.json     app + installer config
 └── README.md
 ```
 
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Runs the desktop app with Electron |
+| `npm test` | The `calc.js` suite (`node --test`) |
+| `npm run dist:win` / `dist:mac` / `dist:linux` | Desktop installers into `dist/` |
+| `npm run android:web` | Rebuilds `www/` from `index.html`, `calc.js` and `mobile/` |
+| `npm run android:sync` | Rebuilds `www/` and copies it into the Android project |
+| `npm run android:open` | Opens `android/` in Android Studio |
+| `npm run android:debug` | Builds the debug APK |
+| `npm run android:release` | Builds the signed release APK |
+| `npm run android:bundle` | Builds the signed `.aab` for Google Play |
+| `npm run android:assets` | Regenerates icons and splash screens from `assets/icon.png` |
+
+## Android
+
+### Requirements
+
+- **JDK 21** (Gradle 8.11 and AGP 8.7 do not accept JDK 26).
+- **Android SDK** with `platforms;android-35`, `build-tools;35.0.0`, `platform-tools`.
+- Node 20+.
+
+Point Gradle at the SDK either with `ANDROID_HOME` or with `android/local.properties`:
+
+```properties
+sdk.dir=C:/Users/you/Android/sdk
+```
+
+### Build an APK
+
+```bash
+npm install
+npm run android:sync            # www/ + cap sync android
+cd android && ./gradlew assembleDebug     # Windows: gradlew.bat assembleDebug
+```
+
+The APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`. Install it with
+`adb install -r android/app/build/outputs/apk/debug/app-debug.apk`, or copy it to the phone and open it
+(allow "install unknown apps" for your file manager).
+
+### Sign a release
+
+Release signing reads `android/keystore.properties`, which is **git-ignored**, or the environment
+variables `WISESPEND_KEYSTORE`, `WISESPEND_STORE_PASSWORD`, `WISESPEND_KEY_ALIAS` and
+`WISESPEND_KEY_PASSWORD` in CI. Generate the key once:
+
+```bash
+bash scripts/make-keystore.sh   # writes ~/.wisespend/wisespend-release.jks + android/keystore.properties
+npm run android:release         # -> android/app/build/outputs/apk/release/app-release.apk
+npm run android:bundle          # -> android/app/build/outputs/bundle/release/app-release.aab
+```
+
+Back up the `.jks` file and its password: every future update to a published app must be signed with
+the same key. Nothing secret is committed — `android/keystore.properties`, `*.jks` and `*.keystore`
+are all in `.gitignore`.
+
+### Where the built files land
+
+```
+android/app/build/outputs/apk/debug/app-debug.apk
+android/app/build/outputs/apk/release/app-release.apk
+android/app/build/outputs/bundle/release/app-release.aab
+```
+
+`npm run dist:win` / `dist:mac` / `dist:linux` write the desktop installers to `dist/`; an Android
+build copied next to them as `dist/android/*.apk` is just a hand-written copy, not a build output.
+
+### Versioning
+
+`versionName` comes from `package.json` (`2.2.0`), and `versionCode` is derived from it as
+`major*1000 + minor*100 + patch` — so 2.2.0 is `2200`, and 2.2.3 would be `2203`. Bump `package.json`
+and rebuild; nothing else needs editing.
+
+### What is inside the APK
+
+- `www/` — built by `scripts/sync-web.js` from the same `index.html` and `calc.js` the desktop uses,
+  plus the mobile layer and the bundled fonts. The Google Fonts `<link>` is stripped and replaced with
+  local files, and a CSP that allows nothing but the app's own assets.
+- `com.wisespend.finance`, label **WiseSpend**, minSdk 23, targetSdk 35.
+- Permissions: notifications, exact alarms (for bill reminders), biometrics, vibrate. **No INTERNET,
+  no location, no contacts, no SMS, no storage-wide access.**
+- Two small local plugins in `android/app/src/main/java/com/wisespend/finance/`: `AppLockPlugin`
+  (delegates to `BiometricPrompt` / the system credential prompt) and `ChromePlugin` (paints the strip
+  behind the transparent Android 15 system bars in the app's theme colour).
+- Android 15 targets are edge-to-edge, so `android.adjustMarginsForEdgeToEdge` is `force` in
+  `capacitor.config.json`: Capacitor keeps the WebView clear of the status bar and the gesture bar.
+
+### Where the data lives
+
+| Copy | Location | Written by |
+| --- | --- | --- |
+| Primary | WebView `localStorage` key `wisespend-v2` | the app, on every save |
+| Device copy | `files/WiseSpend/wisespend-ledger.json` | `platform.js`, debounced after each save |
+| Rolling copies | `files/WiseSpend/snapshots/*.json` (last 5) | same |
+| Exports | `files/exports/` then handed to the share sheet | backup / CSV export |
+
+Nothing is uploaded. Android auto-backup (`backup_rules.xml`, `data_extraction_rules.xml`) includes
+the ledger and its copies, so a phone migration keeps the records.
+
+### Sharing data with the desktop app
+
+Settings → **Backups & restore** → *Export* writes a JSON backup and opens the Android share sheet.
+On the desktop, Settings → *Import JSON* reads that file. The reverse works too. Imports merge — they
+never replace a ledger, and records already present are skipped by id and by content.
+
 ## Roadmap
 
-Not in 2.1, and not promised:
+Not in 2.2, and not promised:
 
 - Multi-currency accounts with exchange rates
-- An app lock (PIN or system auth)
 - Reordering Overview cards
-- Desktop notifications for reminders
+- iOS build from the same Capacitor project
+- Widgets or quick-add shortcuts
 
 ## License
 

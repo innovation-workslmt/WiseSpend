@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android auto-backup (API 23-30). The ledger lives in two places on the
+    device: the WebView store and the app's private files. Both are included so
+    a phone replacement can restore the records; nothing is uploaded by
+    WiseSpend itself.
+-->
+<full-backup-content>
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="." />
+    <exclude domain="file" path="exports/" />
+    <exclude domain="cache" path="." />
+</full-backup-content>

@@ -164,3 +164,90 @@ test('netWorth is negative when debts outweigh what is owned', () => {
   const result = Calc.netWorth([acc('card', -500)], [], [], [{ value: 1500 }], []);
   assert.deepEqual(result, { assets: -500, liabilities: 1500, net: -2000 });
 });
+
+/* ---------------------------------------------------------- backup restore */
+
+const store = overrides => Object.assign({
+  accounts: [acc('cash', 100)],
+  cats: [{ id: 'food', name: 'Food', type: 'expense' }],
+  tx: [tx('t1', 'expense', 25, day(3, 4), 'cash')],
+  budgets: [],
+  goals: [],
+  recurring: []
+}, overrides);
+
+test('readBackup accepts a bare store and a wrapped export', () => {
+  const bare = Calc.readBackup(JSON.stringify(store()));
+  assert.equal(bare.ok, true);
+  assert.deepEqual(bare.counts, { accounts: 1, cats: 1, tx: 1 });
+
+  const wrapped = Calc.readBackup(JSON.stringify({ app: 'WiseSpend', version: '2.2.0', data: store() }));
+  assert.equal(wrapped.ok, true);
+  assert.equal(wrapped.counts.tx, 1);
+});
+
+test('readBackup rejects files that are not a ledger', () => {
+  assert.match(Calc.readBackup('not json').error, /valid JSON/);
+  assert.match(Calc.readBackup('[]').error, /no accounts or transactions/);
+  assert.match(Calc.readBackup(JSON.stringify({ accounts: [], tx: [] })).error, /categories/);
+  assert.match(Calc.readBackup(JSON.stringify({ accounts: [], cats: [], tx: [] })).error, /no usable/);
+});
+
+test('readBackup drops invalid rows instead of importing them', () => {
+  const read = Calc.readBackup(JSON.stringify(store({
+    tx: [
+      tx('t1', 'expense', 25, day(3, 4), 'cash'),
+      { id: 't2', type: 'expense', amount: -5, date: day(3, 5), acc: 'cash' },
+      { id: 't3', type: 'nonsense', amount: 5, date: day(3, 5), acc: 'cash' },
+      { id: 't4', type: 'income', amount: 5, date: 'yesterday', acc: 'cash' }
+    ]
+  })));
+  assert.equal(read.ok, true);
+  assert.equal(read.counts.tx, 1);
+  assert.equal(read.rejected.tx, 3);
+});
+
+test('mergeStores never drops the ledger already on the device', () => {
+  const merged = Calc.mergeStores(store(), store());
+  assert.equal(merged.data.tx.length, 1);
+  assert.equal(merged.data.accounts.length, 1);
+  assert.equal(merged.added.tx, 0);
+  assert.equal(merged.skipped.tx, 1);
+
+  const empty = Calc.mergeStores(store(), store({ accounts: [], cats: [], tx: [] }));
+  assert.equal(empty.data.tx.length, 1);
+  assert.equal(empty.added.tx, 0);
+});
+
+test('mergeStores dedupes the same transaction arriving under a new id', () => {
+  const incoming = store({ accounts: [], cats: [], tx: [tx('brand-new-id', 'expense', 25, day(3, 4), 'cash')] });
+  const merged = Calc.mergeStores(store(), incoming);
+  assert.equal(merged.data.tx.length, 1);
+  assert.equal(merged.added.tx, 0);
+});
+
+test('mergeStores adds genuinely new records and keeps existing ids', () => {
+  const incoming = store({
+    accounts: [acc('bank', 0)],
+    cats: [],
+    tx: [tx('t9', 'income', 40, day(3, 6), 'cash')]
+  });
+  const merged = Calc.mergeStores(store(), incoming);
+  assert.equal(merged.added.tx, 1);
+  assert.equal(merged.added.accounts, 1);
+  assert.deepEqual(merged.data.tx.map(t => t.id).sort(), ['t1', 't9']);
+  assert.deepEqual(merged.data.accounts.map(a => a.id).sort(), ['bank', 'cash']);
+});
+
+test('mergeStores is idempotent, so restoring one backup twice changes nothing', () => {
+  const once = Calc.mergeStores(store(), store({ accounts: [], cats: [], tx: [tx('t9', 'income', 40, day(3, 6), 'cash')] }));
+  const twice = Calc.mergeStores(once.data, store({ accounts: [], cats: [], tx: [tx('t9', 'income', 40, day(3, 6), 'cash')] }));
+  assert.equal(twice.added.tx, 0);
+  assert.equal(twice.data.tx.length, once.data.tx.length);
+});
+
+test('isStore recognises a real store and rejects look-alikes', () => {
+  assert.equal(Calc.isStore(store()), true);
+  assert.equal(Calc.isStore(null), false);
+  assert.equal(Calc.isStore({ accounts: [], tx: [] }), false);
+});
