@@ -36,23 +36,33 @@
   /* ---------------------------------------------------------------- helpers */
   function filesystemReady() { return !!(Filesystem && Filesystem.writeFile); }
 
-  function b64(text) {
-    // Capacitor Filesystem writes base64 on Android; btoa needs a byte string.
-    return btoa(unescape(encodeURIComponent(text)));
-  }
-
   function unb64(data) {
     return decodeURIComponent(escape(atob(data)));
+  }
+
+  // 2.2.0 wrote every file base64-encoded, including the shared .json backup, so
+  // those files are plain base64 on disk. Recognise them so a backup exported by
+  // that version still restores instead of failing as unreadable JSON.
+  function looksJson(text) { return /^\s*[{[]/.test(text || ''); }
+  function looksBase64(text) {
+    var t = (text || '').trim();
+    return t.length > 0 && t.length % 4 === 0 && !looksJson(t) && /^[A-Za-z0-9+/=\r\n]+$/.test(t);
+  }
+  function fromFileText(text) {
+    if (!text || looksJson(text) || !looksBase64(text)) return text;
+    try { return unb64(text); } catch (e) { return text; }
   }
 
   async function writeText(path, text) {
     if (!filesystemReady()) return false;
     try {
+      // UTF-8, not base64: the file is meant to be a real .json the user can
+      // open, mail or restore on the desktop app.
       await Filesystem.writeFile({
         path: path,
-        data: b64(text),
+        data: text,
         directory: 'DATA',
-        encoding: 'base64',
+        encoding: 'utf8',
         recursive: true
       });
       return true;
@@ -65,11 +75,15 @@
   async function readText(path) {
     if (!filesystemReady()) return null;
     try {
-      var res = await Filesystem.readFile({ path: path, directory: 'DATA', encoding: 'base64' });
-      if (typeof res.data === 'string') return unb64(res.data);
-      // some platforms hand back a Blob
-      return await new Response(res.data).text();
+      var res = await Filesystem.readFile({ path: path, directory: 'DATA', encoding: 'utf8' });
+      var text = typeof res.data === 'string' ? res.data : await new Response(res.data).text();
+      return fromFileText(text);
     } catch (e) {
+      // older builds stored base64, which is not valid UTF-8 JSON but still reads
+      try {
+        var legacy = await Filesystem.readFile({ path: path, directory: 'DATA', encoding: 'base64' });
+        if (typeof legacy.data === 'string') return unb64(legacy.data);
+      } catch (e2) { /* nothing readable */ }
       return null;
     }
   }
@@ -206,9 +220,17 @@
         inp.remove();
         if (!file) return resolve(null);
         var reader = new FileReader();
-        reader.onload = function () { resolve({ name: file.name, text: String(reader.result || '') }); };
+        reader.onload = function () {
+          // also accepts a backup shared by 2.2.0, which saved base64
+          resolve({ name: file.name, text: fromFileText(String(reader.result || '')) });
+        };
         reader.onerror = function () { resolve(null); };
         reader.readAsText(file);
+      });
+      // backing out of the chooser fires cancel, not change
+      inp.addEventListener('cancel', function () {
+        inp.remove();
+        resolve(null);
       });
       inp.click();
     });

@@ -258,7 +258,43 @@
     };
 
     mergeById('accounts', add.accounts, 'accounts');
-    mergeById('cats', add.cats, 'cats');
+
+    // Categories are matched by id and then by label. The default set is seeded
+    // with fresh ids on every install, so a backup restored on a new phone (or a
+    // second computer) would otherwise add a second "Food" and leave the restored
+    // transactions pointing at the dead copy. Anything matched by label is
+    // dropped and its id redirected to the category that is already here.
+    var catAlias = {};
+    var catIds = {};
+    var catLabels = {};
+    var label = function (c) {
+      return c && c.name ? (String(c.name).trim().toLowerCase() + '|' + str(c.type, 20)) : '';
+    };
+    out.cats.forEach(function (c) {
+      if (!c) return;
+      if (c.id) catIds[c.id] = true;
+      if (label(c)) catLabels[label(c)] = c.id;
+    });
+    (add.cats || []).forEach(function (c) {
+      if (!c) return;
+      var key = label(c);
+      if ((c.id && catIds[c.id]) || (key && catLabels[key])) {
+        skipped.cats++;
+        if (c.id && key && catLabels[key] && catLabels[key] !== c.id) catAlias[c.id] = catLabels[key];
+        return;
+      }
+      out.cats.push(Object.assign({}, c));
+      added.cats++;
+      if (c.id) catIds[c.id] = true;
+      if (key && c.id) catLabels[key] = c.id;
+    });
+
+    // point restored rows at the category that is actually kept
+    var remapCat = function (obj) {
+      if (!obj) return obj;
+      if (obj.cat && catAlias[obj.cat]) obj = Object.assign({}, obj, { cat: catAlias[obj.cat] });
+      return obj;
+    };
 
     var seenIds = {};
     var seenFp = {};
@@ -267,8 +303,9 @@
       if (t.id) seenIds[t.id] = true;
       seenFp[fingerprint(t)] = true;
     });
-    (add.tx || []).forEach(function (t) {
-      if (!t) return;
+    (add.tx || []).forEach(function (raw) {
+      if (!raw) return;
+      var t = remapCat(Object.assign({}, raw));
       var fp = fingerprint(t);
       if ((t.id && seenIds[t.id]) || seenFp[fp]) { skipped.tx++; return; }
       if (t.id) seenIds[t.id] = true;
@@ -277,7 +314,7 @@
       added.tx++;
     });
 
-    LIST_KEYS.forEach(function (key) { mergeById(key, add[key], 'lists'); });
+    LIST_KEYS.forEach(function (key) { mergeById(key, (add[key] || []).map(remapCat), 'lists'); });
 
     if (add.prefs && typeof add.prefs === 'object') {
       out.prefs = Object.assign({}, base.prefs || {});
