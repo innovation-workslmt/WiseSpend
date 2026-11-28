@@ -479,7 +479,7 @@ select{
           <svg viewBox="0 0 24 24"><path d="M12 3v1.5M12 19.5V21M4.2 4.2l1 1M18.8 18.8l1 1M3 12h1.5M19.5 12H21M4.2 19.8l1-1M18.8 5.2l1-1"/><circle cx="12" cy="12" r="3.6"/></svg>
         </button>
         <div class="currency"><span>Currency</span><b>INR ₹</b></div>
-        <div class="version" id="version">WiseSpend <b>v2.2.0</b></div>
+        <div class="version" id="version">WiseSpend <b>v2.2.1</b></div>
       </div>
     </div>
   </aside>
@@ -592,7 +592,7 @@ const save = () => {
   // the mobile layer mirrors every save to the device filesystem
   try { document.dispatchEvent(new CustomEvent('wisespend:save', {detail:{problem: problem ? String(problem && problem.name || 'error') : null}})); } catch(e) {}
 };
-const VERSION = new URLSearchParams(location.search).get('v') || '2.2.0';
+const VERSION = new URLSearchParams(location.search).get('v') || '2.2.1';
 
 let view = 'home', F = {acc:'', cat:'', type:'', q:'', from:'', to:'', month:'', sort:'newest'}, armed = null, pick = P[0], ttype = 'expense', editId = null, lastDeleted = null, undoTimer = null;
 

@@ -246,6 +246,74 @@ test('mergeStores is idempotent, so restoring one backup twice changes nothing',
   assert.equal(twice.data.tx.length, once.data.tx.length);
 });
 
+test('mergeStores keeps one copy of a category whose id changed on another install', () => {
+  // Every install seeds its default categories with fresh ids, so the same
+  // label arrives under a different id. Restoring must not fork "Food".
+  const current = store({ cats: [{ id: 'food-new', name: 'Food', type: 'expense' }] });
+  const incomingTx = tx('t9', 'expense', 12, day(4, 1), 'cash');
+  incomingTx.cat = 'food-old';
+  const incoming = store({ cats: [{ id: 'food-old', name: 'Food', type: 'expense' }], tx: [incomingTx] });
+
+  const merged = Calc.mergeStores(current, incoming);
+  assert.equal(merged.data.cats.length, 1, 'the label exists once');
+  assert.equal(merged.data.cats[0].id, 'food-new', 'the category already on this device is kept');
+  assert.equal(merged.added.cats, 0);
+  assert.equal(merged.skipped.cats, 1);
+  assert.equal(merged.added.tx, 1);
+  // the restored row has to point at the kept category, not the dropped copy
+  assert.equal(merged.data.tx.find(t => t.id === 't9').cat, 'food-new');
+});
+
+test('mergeStores matches category labels ignoring case, spacing and their type', () => {
+  const current = store({ cats: [{ id: 'food', name: 'Food', type: 'expense' }] });
+  const merged = Calc.mergeStores(current, store({
+    cats: [
+      { id: 'a', name: '  food  ', type: 'expense' },
+      { id: 'b', name: 'FOOD', type: 'expense' },
+      { id: 'c', name: 'Food', type: 'income' }
+    ],
+    tx: []
+  }));
+  assert.deepEqual(merged.data.cats.map(c => c.id), ['food', 'c'], 'same label collapses, a different type stays');
+  assert.equal(merged.added.cats, 1);
+});
+
+test('mergeStores keeps a genuinely new category and does not repoint its rows', () => {
+  const current = store({ cats: [{ id: 'food', name: 'Food', type: 'expense' }] });
+  const incomingTx = tx('t9', 'expense', 12, day(4, 2), 'cash');
+  incomingTx.cat = 'pets';
+  const incoming = store({ cats: [{ id: 'pets', name: 'Pets', type: 'expense' }], tx: [incomingTx] });
+
+  const merged = Calc.mergeStores(current, incoming);
+  assert.equal(merged.added.cats, 1);
+  assert.ok(merged.data.cats.some(c => c.id === 'pets' && c.name === 'Pets'));
+  assert.equal(merged.data.tx.find(t => t.id === 't9').cat, 'pets');
+});
+
+test('mergeStores moves a restored budget onto the category it keeps', () => {
+  const current = store({ cats: [{ id: 'food-new', name: 'Food', type: 'expense' }] });
+  const merged = Calc.mergeStores(current, store({
+    cats: [{ id: 'food-old', name: 'Food', type: 'expense' }],
+    budgets: [{ id: 'b1', month: '2026-03', cat: 'food-old', limit: 500 }],
+    tx: []
+  }));
+  assert.equal(merged.added.lists, 1);
+  assert.equal(merged.data.budgets[0].cat, 'food-new');
+});
+
+test('restoring a backup from another install twice adds no categories', () => {
+  const current = store({ cats: [] });
+  const incoming = store({
+    cats: [{ id: 'food-old', name: 'Food', type: 'expense' }, { id: 'rent-old', name: 'Rent', type: 'expense' }],
+    tx: []
+  });
+  const once = Calc.mergeStores(current, incoming);
+  const twice = Calc.mergeStores(once.data, incoming);
+  assert.equal(once.data.cats.length, 2);
+  assert.equal(twice.data.cats.length, 2);
+  assert.equal(twice.added.cats, 0);
+});
+
 test('isStore recognises a real store and rejects look-alikes', () => {
   assert.equal(Calc.isStore(store()), true);
   assert.equal(Calc.isStore(null), false);

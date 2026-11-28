@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <sub><b>Version 2.2.0</b> · previously released as <b>Sable</b></sub>
+  <sub><b>Version 2.2.1</b> · previously released as <b>Sable</b></sub>
 </p>
 
 ---
@@ -523,7 +523,7 @@ carries exactly one APK, `WiseSpend-<version>.apk`, plus `WiseSpend-Setup-<versi
 
 ### Versioning
 
-`versionName` comes from `package.json` (`2.2.0`), and `versionCode` is derived from it as
+`versionName` comes from `package.json` (`2.2.1`), and `versionCode` is derived from it as
 `major*1000 + minor*100 + patch` — so 2.2.0 is `2200`, and 2.2.3 would be `2203`. Bump `package.json`
 and rebuild; nothing else needs editing.
 
