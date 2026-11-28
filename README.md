@@ -501,6 +501,13 @@ Back up the `.jks` file and its password: every future update to a published app
 the same key. Nothing secret is committed — `android/keystore.properties`, `*.jks` and `*.keystore`
 are all in `.gitignore`.
 
+In CI the key arrives as four repository secrets — `ANDROID_KEYSTORE_BASE64` (the `.jks`, base64),
+`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` — which the `android` job
+decodes into `android/keystore.properties` before Gradle runs. The job verifies the built APK with
+`apksigner` and stages it as `WiseSpend-<version>.apk`; a tag whose secret is missing stages nothing
+and publishes nothing, so an unsigned APK can never reach a release. Debug APKs and `.aab` bundles
+stay build artifacts only.
+
 ### Where the built files land
 
 ```
@@ -509,8 +516,10 @@ android/app/build/outputs/apk/release/app-release.apk
 android/app/build/outputs/bundle/release/app-release.aab
 ```
 
-`npm run dist:win` / `dist:mac` / `dist:linux` write the desktop installers to `dist/`; an Android
-build copied next to them as `dist/android/*.apk` is just a hand-written copy, not a build output.
+`npm run dist:win` / `dist:mac` / `dist:linux` write the desktop installers to `dist/`. A release
+carries exactly one APK, `WiseSpend-<version>.apk`, plus `WiseSpend-Setup-<version>.exe`,
+`WiseSpend-<version>-x64.dmg` / `-arm64.dmg`, `WiseSpend-<version>.AppImage` and
+`WiseSpend-<version>.deb`.
 
 ### Versioning
 
