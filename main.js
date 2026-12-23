@@ -145,7 +145,13 @@ function createWindow(recoveryPath) {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'index.html'), { query: { v: app.getVersion() } });
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') shell.openExternal(url);
+    } catch (e) {}
+    return { action: 'deny' };
+  });
 }
 
 app.whenReady().then(async () => {

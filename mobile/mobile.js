@@ -277,8 +277,10 @@
     if (ledger) rows.push({ name: 'Latest device copy', text: ledger, primary: true });
     var snaps = await P.deviceSnapshots();
     snaps.forEach(function (s) {
-      var stamp = s.name.replace('.json', '').replace(/-/g, ':').replace('T', ' ');
-      rows.push({ name: stamp.slice(0, 19), text: s.text });
+      var raw = s.name.replace('.json', '');
+      var parts = raw.split('T');
+      var stamp = parts.length === 2 ? parts[0] + ' ' + parts[1].replace(/-/g, ':').slice(0, 8) : raw.slice(0, 19);
+      rows.push({ name: stamp, text: s.text });
     });
     if (!rows.length) {
       host.innerHTML = '<div class="m-note">No device copy yet — it is written the first time WiseSpend saves something.</div>';

@@ -10,5 +10,4 @@
     <include domain="sharedpref" path="." />
     <include domain="file" path="." />
     <exclude domain="file" path="exports/" />
-    <exclude domain="cache" path="." />
 </full-backup-content>

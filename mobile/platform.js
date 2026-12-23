@@ -81,7 +81,7 @@
     } catch (e) {
       // older builds stored base64, which is not valid UTF-8 JSON but still reads
       try {
-        var legacy = await Filesystem.readFile({ path: path, directory: 'DATA', encoding: 'base64' });
+        var legacy = await Filesystem.readFile({ path: path, directory: 'DATA' });
         if (typeof legacy.data === 'string') return unb64(legacy.data);
       } catch (e2) { /* nothing readable */ }
       return null;
@@ -239,7 +239,9 @@
   /* ---------------------------------------------------------- native extras */
   async function haptic(style) {
     if (!Haptics || !Haptics.impact) return;
-    try { await Haptics.impact({ style: style || 'light' }); } catch (e) {}
+    var s = String(style || 'LIGHT').toUpperCase();
+    if (s !== 'LIGHT' && s !== 'MEDIUM' && s !== 'HEAVY') s = 'LIGHT';
+    try { await Haptics.impact({ style: s }); } catch (e) {}
   }
 
   async function hapticSuccess() {
@@ -303,7 +305,12 @@
     if (!LocalNotifications) return { ok: false, reason: 'unavailable' };
     var permission = await notificationPermission();
     if (permission !== 'granted') return { ok: false, reason: 'denied' };
-    try { await LocalNotifications.cancel({ notifications: (await LocalNotifications.getPending()).notifications }); } catch (e) {}
+    try {
+      var pending = await LocalNotifications.getPending();
+      if (pending && pending.notifications && pending.notifications.length) {
+        await LocalNotifications.cancel({ notifications: pending.notifications });
+      }
+    } catch (e) {}
     var now = Date.now();
     var limit = now + 30 * 86400000;
     var list = (items || [])
@@ -367,7 +374,7 @@
     get kind() { return native ? platform : 'web'; },
     get isNative() { return native; },
     get isAndroid() { return native && platform === 'android'; },
-    get isDesktop() { return !native && !!window.wisespendLegacy !== undefined && /Electron/i.test(navigator.userAgent); },
+    get isDesktop() { return !native && window.wisespendLegacy !== undefined && /Electron/i.test(navigator.userAgent); },
     has: function (feature) {
       switch (feature) {
         case 'filesystem': return filesystemReady();

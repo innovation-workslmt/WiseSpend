@@ -7,7 +7,7 @@
 
   function num(value) {
     const n = Number(value);
-    return isNaN(n) ? 0 : n;
+    return Number.isFinite(n) ? n : 0;
   }
 
   function balance(account, transactions) {
@@ -221,7 +221,7 @@
       data[key] = Array.isArray(source[key]) ? source[key].filter(function (x) { return x && typeof x === 'object' && str(x.id, 80); }) : [];
     });
 
-    if (!data.accounts.length || !data.tx.length) {
+    if (!data.accounts.length && !data.tx.length) {
       return { ok: false, error: 'That backup contains no usable accounts or transactions.' };
     }
 

@@ -319,3 +319,24 @@ test('isStore recognises a real store and rejects look-alikes', () => {
   assert.equal(Calc.isStore(null), false);
   assert.equal(Calc.isStore({ accounts: [], tx: [] }), false);
 });
+
+test('non-finite amounts cannot corrupt balances or pass backup validation', () => {
+  assert.equal(Calc.balance(acc('cash', 100), [{ id: 't1', type: 'income', amount: Infinity, acc: 'cash', date: day(1, 1) }]), 100);
+  const read = Calc.readBackup(JSON.stringify(store({
+    tx: [
+      tx('t1', 'expense', 25, day(3, 4), 'cash'),
+      { id: 't2', type: 'income', amount: 'Infinity', date: day(3, 5), acc: 'cash' }
+    ]
+  })));
+  assert.equal(read.ok, true);
+  assert.equal(read.counts.tx, 1);
+  assert.equal(read.rejected.tx, 1);
+});
+
+test('readBackup accepts a fresh ledger backup with accounts and zero transactions', () => {
+  const read = Calc.readBackup(JSON.stringify(store({ tx: [], goals: [{ id: 'g1', name: 'Trip', target: 5000, saved: 0 }] })));
+  assert.equal(read.ok, true);
+  assert.equal(read.counts.accounts, 1);
+  assert.equal(read.counts.tx, 0);
+  assert.equal(read.data.goals.length, 1);
+});
