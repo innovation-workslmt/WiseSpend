@@ -183,7 +183,18 @@ jobs:
           APK="android/app/build/outputs/apk/release/app-release.apk"
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          jarsigner -verify -strict "$AAB" > /dev/null
+          echo "=== jarsigner AAB verification ==="
+          JARSIGN_OUT=$(jarsigner -verify "$AAB" 2>&1) || {
+            STATUS=$?
+            echo "$JARSIGN_OUT"
+            echo "::error::jarsigner verification failed with exit code $STATUS."
+            exit "$STATUS"
+          }
+          echo "$JARSIGN_OUT"
+          if ! printf '%s\n' "$JARSIGN_OUT" | grep -qF "jar verified."; then
+            echo "::error::AAB signature verification output did not contain 'jar verified.'."
+            exit 1
+          fi
           echo "Verified APK signature (apksigner) and AAB signature (jarsigner)."
       - name: Clean up decoded keystore material
         if: always()
