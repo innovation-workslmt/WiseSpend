@@ -67,24 +67,27 @@
 
   function goalProgress(goal, now) {
     const g = goal || {};
-    const d = now instanceof Date ? now : new Date();
+    const d = now instanceof Date && !isNaN(now.getTime()) ? now : new Date();
     const target = num(g.target);
     const saved = num(g.saved);
     const remaining = Math.max(0, target - saved);
-    const targetDate = g.targetDate ? new Date(g.targetDate + 'T00:00') : d;
+    const parsedTarget = g.targetDate ? new Date(g.targetDate + 'T00:00') : d;
+    const targetDate = !isNaN(parsedTarget.getTime()) ? parsedTarget : d;
     const monthsLeft = Math.max(1, monthsBetween(d, targetDate));
     // Share of the target that should be saved by now, measured from when the goal was set.
-    const start = g.createdAt ? new Date(g.createdAt) : d;
+    const parsedStart = g.createdAt ? new Date(g.createdAt) : d;
+    const start = !isNaN(parsedStart.getTime()) ? parsedStart : d;
     const total = Math.max(1, monthsBetween(start, targetDate));
     const elapsed = Math.min(total, Math.max(0, monthsBetween(start, d)));
     const expected = target * (elapsed / total);
+    const pct = target > 0 ? Math.min(100, Math.max(0, (saved / target) * 100)) : 0;
     return {
-      pct: target > 0 ? Math.min(100, (saved / target) * 100) : 0,
-      remaining: remaining,
-      monthsLeft: monthsLeft,
-      required: remaining / monthsLeft,
-      expected: expected,
-      onTrack: saved + 0.005 >= expected
+      pct: Number.isFinite(pct) ? pct : 0,
+      remaining: Number.isFinite(remaining) ? remaining : 0,
+      monthsLeft: Number.isFinite(monthsLeft) ? monthsLeft : 1,
+      required: Number.isFinite(remaining / monthsLeft) ? remaining / monthsLeft : 0,
+      expected: Number.isFinite(expected) ? expected : 0,
+      onTrack: saved + 0.005 >= (Number.isFinite(expected) ? expected : 0)
     };
   }
 
@@ -132,7 +135,7 @@
      ---------------------------------------------------------------- */
 
   var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  var LIST_KEYS = ['budgets', 'goals', 'recurring', 'reminders', 'loans', 'assets', 'liabilities'];
+  var LIST_KEYS = ['budgets', 'goals', 'recurring', 'reminders', 'loans', 'assets', 'liabilities', 'fxRates'];
   var TYPES = { income: 1, expense: 1, transfer: 1 };
 
   function str(value, max) {
@@ -143,7 +146,7 @@
     if (!a || typeof a !== 'object') return null;
     var id = str(a.id, 80);
     if (!id) return null;
-    return {
+    var out = {
       id: id,
       name: str(a.name, 60) || 'Account',
       bank: str(a.bank, 60) || 'Bank',
@@ -151,6 +154,9 @@
       open: num(a.open),
       color: str(a.color, 20) || '#79E2AF'
     };
+    var cur = str(a.currency, 6).toUpperCase();
+    if (/^[A-Z]{3}$/.test(cur)) out.currency = cur;
+    return out;
   }
 
   function cleanCategory(c) {
@@ -167,14 +173,23 @@
     };
   }
 
+  function isValidCalendarDate(date) {
+    if (!DATE_RE.test(date)) return false;
+    var parts = date.split('-');
+    var y = Number(parts[0]), m = Number(parts[1]), d = Number(parts[2]);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    var dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
   function cleanTx(t) {
     if (!t || typeof t !== 'object') return null;
     var id = str(t.id, 80);
     var type = String(t.type || '');
     var amount = num(t.amount);
     var date = str(t.date, 10);
-    if (!id || !TYPES[type] || !(amount > 0) || !DATE_RE.test(date)) return null;
-    return {
+    if (!id || !TYPES[type] || !(amount > 0) || !isValidCalendarDate(date)) return null;
+    var out = {
       id: id,
       type: type,
       amount: amount,
@@ -184,6 +199,19 @@
       cat: type === 'transfer' ? '' : str(t.cat, 80),
       note: str(t.note, 200)
     };
+    var ref = str(t.recurringRef, 120);
+    if (ref) out.recurringRef = ref;
+    var origCur = str(t.origCurrency, 6).toUpperCase();
+    var origAmt = num(t.origAmount);
+    var fxR = num(t.fxRate);
+    if (/^[A-Z]{3}$/.test(origCur) && origAmt > 0 && fxR > 0) {
+      out.origCurrency = origCur;
+      out.origAmount = origAmt;
+      out.fxRate = fxR;
+      var fxDt = str(t.fxUpdatedAt, 10);
+      if (isValidCalendarDate(fxDt)) out.fxUpdatedAt = fxDt;
+    }
+    return out;
   }
 
   // A stable description of a transaction's content, used to notice the same

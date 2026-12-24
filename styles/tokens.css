@@ -1,0 +1,199 @@
+/* ============================================================================
+ * WiseSpend 3.0 — Centralized Design System Tokens
+ *
+ * Serene, private-banking-grade palette: deep botanical obsidian + sage mint
+ * in dark mode, warm alabaster + deep forest in light mode, with strict
+ * semantic color encoding for money movement.
+ * ==========================================================================*/
+
+:root {
+  /* Typography */
+  --font-display: "Space Grotesk", "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+
+  --text-xs: 11px;
+  --text-sm: 12.5px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 36px;
+  --text-hero: clamp(40px, 4.8vw, 56px);
+
+  /* Spacing scale (4px rhythm) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 28px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+  --s-14: 56px;
+
+  /* Radii */
+  --r-xs: 8px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  /* Motion */
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.18, 0.9, 0.24, 1);
+
+  /* Semantic financial colors (shared base) */
+  --income: #55C995;
+  --expense: #F17E78;
+  --transfer: #9C91F5;
+  --savings: #E5B967;
+
+  --success: #55C995;
+  --warning: #E5B967;
+  --error: #F17E78;
+
+  /* Dark palette (default) */
+  --bg: #101311;
+  --bg-elevated: #141916;
+  --surface: #191F1B;
+  --surface-2: #202722;
+  --surface-3: #28312B;
+  --surface-glass: rgba(25, 31, 27, 0.78);
+
+  --line: rgba(231, 239, 232, 0.08);
+  --line-subtle: rgba(231, 239, 232, 0.05);
+  --line-strong: rgba(231, 239, 232, 0.14);
+
+  --text: #E7EFE8;
+  --text-2: #C2CDC4;
+  --muted: #8FA093;
+  --faint: #6E8072;
+
+  /* Default primary accent: WiseSpend 3.0 Sage Mint */
+  --accent: #A7E5B5;
+  --accent-strong: #87D599;
+  --accent-ink: #0E1711;
+  --accent-soft: rgba(167, 229, 181, 0.12);
+  --accent-ring: rgba(167, 229, 181, 0.28);
+
+  /* Semantic soft tints */
+  --income-soft: rgba(85, 201, 149, 0.12);
+  --expense-soft: rgba(241, 126, 120, 0.12);
+  --transfer-soft: rgba(156, 145, 245, 0.13);
+  --savings-soft: rgba(229, 185, 103, 0.13);
+  --warning-soft: rgba(229, 185, 103, 0.13);
+  --error-soft: rgba(241, 126, 120, 0.14);
+  --success-soft: rgba(85, 201, 149, 0.12);
+
+  /* Shadows */
+  --shadow-sm: 0 2px 10px -4px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 32px 72px -24px rgba(0, 0, 0, 0.65);
+  --shadow-accent: 0 10px 26px -12px rgba(167, 229, 181, 0.45);
+
+  /* Ambient wash */
+  --wash-1: rgba(167, 229, 181, 0.065);
+  --wash-2: rgba(229, 185, 103, 0.035);
+
+  color-scheme: dark;
+}
+
+/* ---------------- Accent variants (dark) ---------------- */
+html[data-accent="gold"] {
+  --accent: #E5B967;
+  --accent-strong: #D6A54B;
+  --accent-ink: #1A1408;
+  --accent-soft: rgba(229, 185, 103, 0.13);
+  --accent-ring: rgba(229, 185, 103, 0.30);
+  --shadow-accent: 0 10px 26px -12px rgba(229, 185, 103, 0.42);
+  --wash-1: rgba(229, 185, 103, 0.07);
+}
+
+html[data-accent="jade"] {
+  --accent: #55C995;
+  --accent-strong: #3EB881;
+  --accent-ink: #071911;
+  --accent-soft: rgba(85, 201, 149, 0.13);
+  --accent-ring: rgba(85, 201, 149, 0.30);
+  --shadow-accent: 0 10px 26px -12px rgba(85, 201, 149, 0.42);
+  --wash-1: rgba(85, 201, 149, 0.07);
+}
+
+/* ---------------- Light Theme ---------------- */
+html[data-theme="light"] {
+  --bg: #F7F8F5;
+  --bg-elevated: #F1F3EE;
+  --surface: #FFFFFF;
+  --surface-2: #F0F2ED;
+  --surface-3: #E6EAE3;
+  --surface-glass: rgba(247, 248, 245, 0.84);
+
+  --line: rgba(32, 41, 35, 0.09);
+  --line-subtle: rgba(32, 41, 35, 0.055);
+  --line-strong: rgba(32, 41, 35, 0.16);
+
+  --text: #202923;
+  --text-2: #3A473E;
+  --muted: #5A6B5F;
+  --faint: #67766C; /* WCAG AA >= 4.5:1 on #FFFFFF and #F7F8F5 */
+
+  --accent: #267B50;
+  --accent-strong: #1D6340;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(38, 123, 80, 0.10);
+  --accent-ring: rgba(38, 123, 80, 0.25);
+
+  /* Accessible semantic text tones on light surfaces */
+  --income: #1F8A5B;
+  --expense: #C94D47;
+  --transfer: #6558C8;
+  --savings: #9E731F;
+  --success: #1F8A5B;
+  --warning: #9E731F;
+  --error: #C94D47;
+
+  --income-soft: rgba(31, 138, 91, 0.10);
+  --expense-soft: rgba(201, 77, 71, 0.10);
+  --transfer-soft: rgba(101, 88, 200, 0.10);
+  --savings-soft: rgba(158, 115, 31, 0.11);
+  --warning-soft: rgba(158, 115, 31, 0.11);
+  --error-soft: rgba(201, 77, 71, 0.11);
+  --success-soft: rgba(31, 138, 91, 0.10);
+
+  --shadow-sm: 0 2px 10px -4px rgba(24, 34, 28, 0.08);
+  --shadow-md: 0 12px 28px -12px rgba(24, 34, 28, 0.12);
+  --shadow-lg: 0 32px 64px -24px rgba(24, 34, 28, 0.22);
+  --shadow-accent: 0 10px 22px -10px rgba(38, 123, 80, 0.35);
+
+  --wash-1: rgba(38, 123, 80, 0.055);
+  --wash-2: rgba(229, 185, 103, 0.05);
+
+  color-scheme: light;
+}
+
+html[data-theme="light"][data-accent="gold"] {
+  --accent: #9A6E1C;
+  --accent-strong: #7F5914;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(154, 110, 28, 0.11);
+  --accent-ring: rgba(154, 110, 28, 0.26);
+  --shadow-accent: 0 10px 22px -10px rgba(154, 110, 28, 0.32);
+  --wash-1: rgba(229, 185, 103, 0.09);
+}
+
+html[data-theme="light"][data-accent="jade"] {
+  --accent: #1C7C62;
+  --accent-strong: #15624D;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(28, 124, 98, 0.10);
+  --accent-ring: rgba(28, 124, 98, 0.25);
+  --shadow-accent: 0 10px 22px -10px rgba(28, 124, 98, 0.32);
+  --wash-1: rgba(28, 124, 98, 0.06);
+}

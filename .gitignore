@@ -16,3 +16,8 @@ android/app/build/
 
 # Local screenshots from the mobile smoke test
 screenshots/
+
+# WiseSpend 3.0 Vite / TypeScript build output
+dist-web/
+.test-build/
+

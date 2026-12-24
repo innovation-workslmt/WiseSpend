@@ -340,3 +340,16 @@ test('readBackup accepts a fresh ledger backup with accounts and zero transactio
   assert.equal(read.counts.tx, 0);
   assert.equal(read.data.goals.length, 1);
 });
+
+test('readBackup rejects impossible calendar dates in transactions', () => {
+  const read = Calc.readBackup(JSON.stringify(store({
+    tx: [
+      tx('ok1', 'expense', 100, '2026-12-24', 'cash'),
+      tx('bad1', 'expense', 100, '2026-02-31', 'cash'),
+      tx('bad2', 'income', 100, '2026-13-01', 'cash')
+    ]
+  })));
+  assert.equal(read.ok, true);
+  assert.equal(read.counts.tx, 1);
+  assert.equal(read.rejected.tx, 2);
+});

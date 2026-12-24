@@ -13,9 +13,9 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1200,
+      "launchShowDuration": 900,
       "launchAutoHide": true,
-      "backgroundColor": "#08080A",
+      "backgroundColor": "#101311",
       "androidScaleType": "CENTER_CROP",
       "showSpinner": false,
       "splashFullScreen": true,
@@ -23,8 +23,8 @@
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#08080A",
-      "overlaysWebView": false
+      "backgroundColor": "#101311",
+      "overlaysWebView": true
     },
     "Keyboard": {
       "resize": "native",
@@ -33,7 +33,7 @@
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_wisespend",
-      "iconColor": "#CDEF6E"
+      "iconColor": "#A7E5B5"
     }
   }
 }

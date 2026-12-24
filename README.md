@@ -1,572 +1,187 @@
 <p align="center">
-  <img src="assets/logo.png" alt="WiseSpend — black, lime and champagne gold finance tracker" width="680">
+  <img src="assets/logo.png" alt="WiseSpend — minimalist offline-first personal finance tracker" width="680">
 </p>
 
 <p align="center">
-  A premium, minimalist personal finance tracker for income, expenses, transfers and accounts.<br>
-  Black interface, lime accent, champagne gold details. Windows, macOS, Linux and Android.<br>
-  No account, no cloud, no tracking — your data stays on your device.
+  A privacy-first, offline-first personal finance manager for income, expenses, transfers, budgets, savings, subscriptions, wealth, and reports.<br>
+  Windows, macOS, Linux, and Android (`com.wisespend.finance`).<br>
+  <b>No account. No cloud. No ads. No tracking. Zero Android <code>INTERNET</code> permission.</b>
 </p>
 
 <p align="center">
-  <sub><b>Version 2.2.1</b> · previously released as <b>Sable</b></sub>
+  <sub><b>Version 3.0.0</b> (Android <code>versionCode 3000</code>) · previously released as <b>Sable</b></sub>
 </p>
 
 ---
 
-## What's new in 2.2
+## Overview
 
-2.2 puts WiseSpend on a phone. The same `index.html`, the same `calc.js`, the same records and the
-same features — wrapped in Capacitor, with a phone layout of its own and a data-safety layer that
-matters more on a device you could drop in a river.
+**WiseSpend 3.0** pairs a single shared, tested financial engine (`calc.js` + 11 pure offline engines) with two tailored native shells:
 
-- **A real Android app.** `com.wisespend.finance`, minSdk 23, targetSdk 35, built from this repository
-  with Capacitor. No remote site is loaded: the whole app is inside the APK, and the release APK is
-  built **without the INTERNET permission**, so it cannot phone home even by accident.
-- **A mobile interface, not a shrunken desktop one.** Bottom navigation (Overview, Transactions,
-  Budgets, Insights, Accounts), a floating **Add** button, a bottom-sheet entry form with a large
-  amount field, compact KPI cards, quick tiles for budgets and goals, and a "More" sheet for goals,
-  recurring, forecast, net worth, calendar, categories and settings. Safe areas, keyboard-aware
-  scrolling, haptic feedback, dark and light themes.
-- **Data that survives.** The WebView store is still the app's own ledger, but every save is mirrored
-  to the app's private files (`WiseSpend/wisespend-ledger.json`) plus five rotating snapshots, and a
-  recovery boot path restores the ledger if the WebView store is ever cleared or corrupted. Android
-  auto-backup includes both copies.
-- **Backups you can actually move.** JSON export through the Android share sheet (Drive, Files, mail),
-  JSON restore by picking a file, CSV export, and an "On this device" panel that can restore any of
-  the rolling copies. Restores **merge**: they never overwrite the ledger that is already there, and
-  the same transaction arriving twice is detected by id *and* by content.
-- **Native touches that earn their place.** Splash screen and adaptive icon from the existing artwork,
-  status-bar styling that follows the theme, bill reminders for the next 30 days of recurring
-  payments, and an optional app lock that uses the phone's own fingerprint/face/PIN — WiseSpend never
-  stores a password or any biometric data.
+- **Desktop (Electron):** Dedicated sidebar navigation, multi-column analytics, advanced paginated transaction table, keyboard shortcuts, and desktop installers (`.exe`, `.dmg` arm64/x64, `.AppImage`, `.deb`).
+- **Android (Capacitor):** Mobile-first 5-tab navigation, floating quick-add button, bottom sheets, adaptive + Material You monochrome icons, Android 15 edge-to-edge rendering, `BiometricPrompt` + PIN fallback, `FLAG_SECURE`, local bill reminders with actions, launcher shortcuts, offline receipt scanner, and a **privacy-gated home-screen widget**.
 
-See [Android](#android) for the build and signing steps.
+Your data never leaves your device unless you explicitly export a backup or share a report.
 
-## What's new in 2.1
-
-2.1 turns WiseSpend from a ledger into a planning tool. You can now edit what you already recorded,
-search and filter it, set budgets, save towards goals, watch recurring payments, read insights, project
-the next 90 days and see your whole net worth. Nothing left the machine: it is still one desktop app
-with local storage, and 2.0 data carries over untouched.
-
-Every feature below is a real screenshot of this build, filled with a sample month.
-
-### Overview
-
-<p align="center">
-  <img src="assets/screenshot-overview.png" alt="WiseSpend overview with balance, income, spending, savings, account cards, six-month money flow and spending by category" width="880">
-</p>
-
-The starting point: total balance, this month's income, spending and savings, one card per account,
-six months of money in and out, and where the money went — with the savings rate on the spending card.
-
-### Edit, duplicate and undo
-
-<p align="center">
-  <img src="assets/screenshot-edit-transaction.png" alt="Editing an existing transaction in WiseSpend" width="880">
-</p>
-
-Every row in the log has **✎ edit**, **⧉ duplicate** and **✕ delete**. Editing opens the same sheet
-already filled in, so a wrong category or amount is a two-click fix. Delete asks once (*Sure?*) and then
-offers **Undo** for six seconds, because a mis-tap should never cost a record.
-
-### Find anything
-
-<p align="center">
-  <img src="assets/screenshot-transactions.png" alt="WiseSpend transactions with search, type, account, category, month and date filters plus a running net" width="880">
-</p>
-
-Search by note, amount, category or account while you type. Narrow it by type, account, category, month
-or a date range, then sort newest, oldest, highest or lowest. The strip above the list always shows how
-many transactions are in view and their net — transfers are excluded, as they always are.
-
-### Budgets
-
-<p align="center">
-  <img src="assets/screenshot-budgets.png" alt="WiseSpend budgets with an overall limit and per-category progress" width="880">
-</p>
-
-Set one overall monthly limit and a limit per category. Each bar shows what is spent, what is left and
-whether you have gone over. **Copy to next month** repeats the plan, and a comparison against last
-month shows the direction of travel.
-
-### Savings goals
-
-<p align="center">
-  <img src="assets/screenshot-goals.png" alt="WiseSpend savings goals with gold progress rings, required monthly amount and on-track state" width="880">
-</p>
-
-Give a goal a target, a date and what you have already saved. The ring shows progress; the line below
-shows the amount needed per month and whether you are **On track** or **Behind** for the date you chose.
-**Contribute** and **Withdraw** move real money: the goal updates and a matching expense or income is
-added to the account you pick.
-
-### Recurring and subscriptions
-
-<p align="center">
-  <img src="assets/screenshot-recurring.png" alt="WiseSpend recurring payments and subscriptions with monthly and yearly totals" width="880">
-</p>
-
-Salaries, rent, bills and subscriptions with a daily, weekly, monthly, quarterly or yearly cadence.
-Subscription totals are normalised to a month and a year, and the next 30 days of payments are listed
-in date order so nothing sneaks up on you.
-
-### Insights
-
-<p align="center">
-  <img src="assets/screenshot-insights.png" alt="WiseSpend insights with plain-language findings, a six-month chart, top categories and essential versus discretionary spending" width="880">
-</p>
-
-WiseSpend Intelligence reads your records and states the facts in plain language: spending against last
-month, savings rate, the most expensive day, the largest category, and repeated charges it thinks are
-recurring. Below it: six months of income against spending, the top categories, and the split between
-essential and discretionary spending (mark categories as essential in Settings).
-
-### Forecast
-
-<p align="center">
-  <img src="assets/screenshot-forecast.png" alt="WiseSpend cash-flow forecast for the next 30, 60 and 90 days" width="880">
-</p>
-
-A 30, 60 and 90-day projection from your current balance, the last 90 days of daily income and spending,
-and what your goals ask for each month. Recurring payments are already inside that history, so they are
-counted exactly once — adding the schedule again would make every projection too pessimistic.
-
-### Net worth
-
-<p align="center">
-  <img src="assets/screenshot-networth.png" alt="WiseSpend net worth with accounts, assets, liabilities, loans, credit cards and reconciliation" width="880">
-</p>
-
-Accounts plus assets, minus liabilities and loan balances, in one figure. Loans keep their principal,
-rate, EMI and remaining balance; credit cards show what is outstanding; **Reconcile** records the
-difference when the real balance and the app disagree.
-
-### Calendar and reminders
-
-<p align="center">
-  <img src="assets/screenshot-calendar.png" alt="WiseSpend financial calendar with recurring payments, goal deadlines and reminders" width="880">
-</p>
-
-One timeline of what is coming: recurring payments, goal deadlines and the reminders you add yourself.
-
-### Settings and personalisation
-
-<p align="center">
-  <img src="assets/screenshot-settings.png" alt="WiseSpend settings for theme, accent, currency, essential categories and data tools" width="880">
-</p>
-
-Dark or light, lime / gold / jade accent, currency code, symbol and locale, essential labels for the
-insights split, and all the data tools in one place.
-
-### The basics, unchanged
-
-<p align="center">
-  <img src="assets/screenshot-add-transaction.png" alt="WiseSpend new transaction sheet with expense, income and transfer modes" width="820">
-</p>
-
-<p align="center"><sub><b>Add transaction</b> — Expense, Income or Transfer in one focused sheet. <b>N</b> opens it anywhere.</sub></p>
-
-<p align="center">
-  <img src="assets/screenshot-accounts.png" alt="WiseSpend account cards for a bank, wallet, savings and credit card" width="880">
-</p>
-
-<p align="center"><sub><b>Accounts</b> — one card per bank, wallet or card, each with its own accent and balance.</sub></p>
-
-<p align="center">
-  <img src="assets/screenshot-categories.png" alt="WiseSpend expense and income categories with emoji and colour" width="880">
-</p>
-
-<p align="center"><sub><b>Categories</b> — expense and income categories with emoji and colour, each with its own log.</sub></p>
-
-### Your data, and getting it out
-
-- **Backup JSON** writes the whole store to a file; **Import JSON** merges it back, skipping anything
-  already there by id.
-- **Export CSV** and **Import CSV** move transactions in and out of spreadsheets. Rows that are already
-  present are not imported twice.
-- Every save keeps a rotating local snapshot — the last five — so a bad import or a wrong delete is
-  recoverable.
-- All of it is local. There is no account, no sync and no network call.
-
-## Design system
-
-WiseSpend is built from a small, fixed set of tokens. Nothing in the app uses a colour outside this list.
-
-### Colour
-
-| Token | Value | Used for |
-|---|---|---|
-| Main background | `#08080A` | App canvas |
-| Soft background | `#0B0B0E` | Recessed areas, light-theme hints |
-| Surface · primary | `#101014` | Cards and panels |
-| Surface · secondary | `#15151A` | Inputs, filter chips, hovered rows |
-| Surface · raised | `#1B1B21` | Tracks, pressed states, badges |
-| Border · subtle | `rgba(255,255,255,.075)` | Card and section borders |
-| Border · strong | `rgba(255,255,255,.14)` | Inputs, buttons, sheet edge |
-| Text · primary | `#F4F3EE` | Headings and amounts |
-| Text · secondary | `#D6D5CE` | Row titles, secondary figures |
-| Text · muted | `#8B8A93` | Labels, navigation, captions |
-| Text · faint | `#65646D` | Metadata, timestamps, emoji-free hints |
-| Lime · primary | `#CDEF6E` | Primary buttons, active navigation, focus, highlights |
-| Lime · deep | `#A9CE3F` | Gradient end of lime fills and bars |
-| Jade | `#79E2AF` | Income, positive values |
-| Coral | `#FF8F7B` | Expenses, destructive actions, errors |
-| Lilac | `#BCA9FF` | Transfers |
-| Amber | `#F5CE73` | Category accent |
-| Sky | `#8FCDF5` | Category accent |
-| Rose | `#F5A8C0` | Category accent |
-| Champagne gold · heritage | `#E8D3A9` | Savings, goals, brand gradient, legacy accent |
-| Text on lime | `#0A0A0B` | Labels on primary buttons |
-
-Colour is never decorative: jade always means money in, coral always means money out, lilac always means
-a transfer, and gold always means money kept.
-
-### Typography
-
-| Role | Font | Weights | Notes |
-|---|---|---|---|
-| Display | **Space Grotesk** | 400 / 500 / 600 / 700 | Page headings, balances, statistics, account figures, amounts |
-| Body | **Inter** | 400 / 500 / 600 | Navigation, labels, notes, inputs |
-
-- Page heading: Space Grotesk 600, 30px, `-0.028em`.
-- Hero balance: Space Grotesk 600, 58px, `-0.035em`, tabular figures, small muted `₹` prefix.
-- Statistics and KPI values: Space Grotesk 500, 20px, tabular figures.
-- Eyebrow labels: Inter 600, 10px, `0.19em`, uppercase, faint.
-
-### Shape, depth and motion
-
-- Radii: `26px` hero, `20px` cards, `16px` account and icon tiles, `11px` inputs.
-- One-pixel borders at 7.5% white; elevation comes from surface contrast, not heavy shadows.
-- Hero has a lime-to-gold hairline along its top edge and two restrained radial washes (lime top-left, gold bottom-right).
-- Transitions are 160–180ms; hover lifts cards by 2px; charts animate width/height over 400ms.
-
-### The gold thread
-
-1.x was champagne gold on black. 2.x keeps that identity as a second voice rather than dropping it:
-the brand mark is a lime-to-gold gradient, the hero hairline fades lime into gold, the savings KPI is
-rendered in gold, goal rings are gold, the Savings account glows gold, and the accent switch still offers
-**Gold** (champagne) alongside **Lime** and **Jade**.
-
-## What it does
-
-- **Overview** — total balance, this month's income / spent / saved, account cards, six-month money-in-and-out chart, spending by category, recent transactions
-- **Transactions** — search and filters, four sort orders, running net, edit, duplicate, delete with undo
-- **Accounts** — one per bank, wallet or card, each with an opening balance, colour and full log
-- **Categories** — custom expense and income categories with emoji and colour, each with its own log
-- **Budgets** — monthly overall and per-category limits with progress, copy-forward and last-month comparison
-- **Goals** — savings targets with progress rings, monthly requirement and on-track state
-- **Recurring** — scheduled income and expenses, subscription totals, next 30 days
-- **Insights** — plain-language findings, six-month chart, top categories, essential vs discretionary
-- **Forecast** — 30, 60 and 90-day projected balance
-- **Net worth** — assets, liabilities, loans, credit card outstanding and reconciliation
-- **Calendar** — recurring payments, goal deadlines and reminders
-- **Settings** — theme, accent, currency, locale, essential labels, backup / export / import
-- **Keyboard** — `N` new transaction, `/` search, `Esc` close
-
-Balance of an account = opening balance + income − expenses − transfers out + transfers in.
-
-## Upgrading from Sable or WiseSpend 2.0
-
-WiseSpend used to be Sable, and renaming an Electron app moves the folder it keeps its data in
-(`%APPDATA%/Sable` on Windows, `~/Library/Application Support/Sable` on macOS). 2.0.1 and later handle it:
-on the first launch, WiseSpend reads the Sable store through a throwaway profile and adopts it.
-
-- A fresh WiseSpend profile is **replaced** with your Sable accounts, categories, transactions and accent.
-- A profile that already has entries is **merged** by id, so nothing is duplicated and nothing is deleted.
-- The imported store is staged as `sable-recovered.json` in the WiseSpend data folder and removed once
-  the app has adopted it; a `.legacy-store-checked` marker makes the migration a one-time step.
-- That marker is only written after a successful import, or when there is no Sable profile to read. If the
-  old store cannot be read (Sable still running, for example), the next launch tries again.
-- The 1.x champagne accent preference carries over as the **Gold** accent.
-- On launch the Overview shows a one-time "Recovered from Sable" note with what was carried over.
-- Your Sable installation is left untouched — uninstall it once you have checked that your numbers are there.
-
-**From 2.0.3 to 2.1** there is nothing to do. Budgets, goals, recurring items, reminders, loans, assets
-and liabilities are new lists added next to your existing data; accounts, categories, transactions and
-preferences are read exactly as 2.0 wrote them.
+---
 
 ## Download
 
-Go to **[Releases](../../releases/latest)** and pick your file:
+Official builds are published via GitHub Actions on **[Releases](https://github.com/innovation-workslmt/WiseSpend/releases/latest)** with `SHA256SUMS.txt`:
 
-| Platform | File |
-|---|---|
-| Windows | `WiseSpend-Setup-<version>.exe` |
-| Mac (Apple Silicon) | `WiseSpend-<version>-arm64.dmg` |
-| Mac (Intel) | `WiseSpend-<version>-x64.dmg` |
-
-The installers are not code-signed, so Windows and Mac show a warning the first time:
-
-- **Windows:** "Windows protected your PC" → *More info* → *Run anyway*
-- **Mac:** right-click the app → *Open* → *Open*, or in Terminal: `xattr -cr /Applications/WiseSpend.app`
-
-## Run it yourself
-
-Requires [Node.js](https://nodejs.org).
-
-```
-npm install
-npm start
-```
-
-If Electron's installer script is blocked during `npm install`, run:
-
-```
-node node_modules/electron/install.js
-npm start
-```
-
-## Tests
-
-The money maths lives in `calc.js` and is covered by Node's built-in test runner — no extra dependencies:
-
-```
-npm test
-```
-
-18 tests cover account balances, transfers not changing the total, monthly totals, category spending,
-budget progress, goal pace, recurring cadence, the forecast (including recurring payments being counted
-once) and net worth. The app and the tests run the same file, so a test can never pass against a copy
-that drifted from what ships.
-
-## Build an installer
-
-```
-npm run dist:win     # Windows .exe
-npm run dist:mac     # Mac .dmg (must be run on a Mac)
-```
-
-If Windows complains about symbolic links while building, turn on **Developer Mode**
-(Settings → System → For developers) and retry.
-
-## Releasing a new version
-
-1. Change `"version"` in `package.json` (e.g. `2.2.0`) and the version in `index.html`.
-2. Create a GitHub Release with tag `v2.2.0`.
-3. The workflow in `.github/workflows/release.yml` builds the installers and attaches them automatically.
-
-Repo setting needed once: **Settings → Actions → General → Workflow permissions → Read and write permissions**.
-
-## What changed
-
-### 2.1.0
-
-- **Edit, duplicate and delete transactions.** The edit sheet opens filled in; duplicates keep every
-  field and take today's date; deletes ask once and offer a six-second Undo.
-- **Search and filters** across notes, amounts, categories and accounts, with type / account / category /
-  month / date-range filters, four sort orders and a running count and net.
-- **CSV export and import** and **JSON backup and restore**, both with duplicate detection, plus five
-  rotating local snapshots that every save writes.
-- **Budgets** — an overall monthly limit and per-category limits, with progress, over-budget states,
-  copy-to-next-month and a last-month comparison.
-- **Savings goals** — target, date, gold progress ring, required monthly amount, on-track state, and
-  contribute / withdraw that writes a matching transaction.
-- **Recurring payments and subscriptions** — five cadences, subscription totals per month and year, and
-  the next 30 days of scheduled payments.
-- **Insights** — WiseSpend Intelligence findings, a six-month income/spending chart, top categories and
-  an essential-vs-discretionary split.
-- **Forecast** — 30, 60 and 90-day projected balance from the last 90 days plus goal requirements.
-  Recurring payments are counted once: they are already inside the historical average.
-- **Net worth** — accounts, assets, liabilities, loans and credit card outstanding, with per-account
-  reconciliation.
-- **Calendar** — recurring payments, goal deadlines and personal reminders in one timeline.
-- **Settings** — theme, accent, currency, symbol and locale, essential category labels, and the data tools.
-- **Keyboard shortcuts** — `N`, `/` and `Esc`.
-- Version is now 2.1.0 in the app, the window title, the installers and the sidebar.
-
-### 2.0.3
-
-- A Sable store that is locked or otherwise unreadable (for example because Sable is still running) is no longer
-  written off: the import is retried on the next launch instead of being marked as checked.
-- The staged `sable-recovered.json` copy is removed once the app has adopted it.
-
-### 2.0.2
-
-- Fixed the **Got it** button on the recovery banner, which did nothing, so the note could not be dismissed.
-
-### 2.0.1
-
-- The app is now **WiseSpend** in name as well as design: `com.wisespend.finance`, `WiseSpend-Setup-*.exe`,
-  `WiseSpend-*.dmg`, and the repository is `innovation-workslmt/WiseSpend`.
-- The version is visible in the app at the foot of the sidebar, and the window and installers report the
-  same build.
-- **Fixed the broken upgrade.** Sable's data folder is read on first launch and adopted or merged, so upgrading no
-  longer looks like an empty app (see *Upgrading from Sable*).
-- More of the original gold: the remembered currency symbol on balances, the active navigation bar, the divider
-  above the sidebar settings, the current month on the money flow chart and the sheet edge all pick up champagne.
-
-### 2.0.0
-
-- Complete visual redesign to the WiseSpend design language: black canvas, lime accent, Space Grotesk display type, 26/20px radii, hairline borders, tabular financial figures.
-- New brand mark, app icon and wordmark (lime-to-gold gradient) replacing the gold "S".
-- New six-month money flow chart on the Overview, plus a savings rate chip on spending.
-- Semantic colour across the app: jade income, coral expenses, lilac transfers, gold savings.
-- The champagne gold of 1.x is preserved as a secondary accent and remains selectable as an app accent.
-- Existing data is kept: the app reads the old `sable-v1` store and migrates it to `wisespend-v2`.
-
-## How it is built
-
-One `index.html` with inline CSS and vanilla JavaScript. The money maths is a separate plain-JS module
-so it can be tested. Two thin shells share those files:
-
-- **Electron** (`main.js` + `preload.js`) for Windows, macOS and Linux. Unchanged in 2.2.
-- **Capacitor** (`mobile/`, `android/`) for Android.
-
-The shared frontend never talks to a plugin or to Electron. It calls `window.WSPlatform`, which is
-provided by `mobile/platform.js` on a phone and is simply absent on the desktop, where the existing
-`preload.js` path still applies.
-
-```
-WiseSpend/
-├── .github/workflows/release.yml
-├── assets/          icon, wordmark and the screenshots above
-├── calc.js          balances, budgets, goals, recurring, forecast, net worth, backup merge
-├── index.html       the entire app
-├── legacy-read.html blank page used to read an old Sable profile
-├── main.js          Electron window + the Sable upgrade path
-├── preload.js       hands the staged Sable store to the app
-├── mobile/
-│   ├── platform.js  the only file that touches Capacitor plugins
-│   ├── mobile.js    phone shell: tab bar, sheets, settings, back button
-│   ├── mobile.css   the phone layout, scoped to body.ws-mobile
-│   └── fonts/       Inter + Space Grotesk, bundled (no Google Fonts request)
-├── scripts/
-│   ├── sync-web.js          builds www/ from the files above
-│   ├── serve-www.js         serves www/ for a browser look at 390px
-│   ├── android-assets.ps1   icons, adaptive icon, splash, notification icon
-│   ├── make-keystore.sh     creates the release keystore outside the repo
-│   └── fetch-fonts.js       one-time font downloader
-├── android/         the Capacitor Android project (Gradle, icons, signing)
-├── test/            node:test suites for calc.js
-├── package.json     app + installer config
-└── README.md
-```
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `npm start` | Runs the desktop app with Electron |
-| `npm test` | The `calc.js` suite (`node --test`) |
-| `npm run dist:win` / `dist:mac` / `dist:linux` | Desktop installers into `dist/` |
-| `npm run android:web` | Rebuilds `www/` from `index.html`, `calc.js` and `mobile/` |
-| `npm run android:sync` | Rebuilds `www/` and copies it into the Android project |
-| `npm run android:open` | Opens `android/` in Android Studio |
-| `npm run android:debug` | Builds the debug APK |
-| `npm run android:release` | Builds the signed release APK |
-| `npm run android:bundle` | Builds the signed `.aab` for Google Play |
-| `npm run android:assets` | Regenerates icons and splash screens from `assets/icon.png` |
-
-## Android
-
-### Requirements
-
-- **JDK 21** (Gradle 8.11 and AGP 8.7 do not accept JDK 26).
-- **Android SDK** with `platforms;android-35`, `build-tools;35.0.0`, `platform-tools`.
-- Node 20+.
-
-Point Gradle at the SDK either with `ANDROID_HOME` or with `android/local.properties`:
-
-```properties
-sdk.dir=C:/Users/you/Android/sdk
-```
-
-### Build an APK
-
-```bash
-npm install
-npm run android:sync            # www/ + cap sync android
-cd android && ./gradlew assembleDebug     # Windows: gradlew.bat assembleDebug
-```
-
-The APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`. Install it with
-`adb install -r android/app/build/outputs/apk/debug/app-debug.apk`, or copy it to the phone and open it
-(allow "install unknown apps" for your file manager).
-
-### Sign a release
-
-Release signing reads `android/keystore.properties`, which is **git-ignored**, or the environment
-variables `WISESPEND_KEYSTORE`, `WISESPEND_STORE_PASSWORD`, `WISESPEND_KEY_ALIAS` and
-`WISESPEND_KEY_PASSWORD` in CI. Generate the key once:
-
-```bash
-bash scripts/make-keystore.sh   # writes ~/.wisespend/wisespend-release.jks + android/keystore.properties
-npm run android:release         # -> android/app/build/outputs/apk/release/app-release.apk
-npm run android:bundle          # -> android/app/build/outputs/bundle/release/app-release.aab
-```
-
-Back up the `.jks` file and its password: every future update to a published app must be signed with
-the same key. Nothing secret is committed — `android/keystore.properties`, `*.jks` and `*.keystore`
-are all in `.gitignore`.
-
-In CI the key arrives as four repository secrets — `ANDROID_KEYSTORE_BASE64` (the `.jks`, base64),
-`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` — which the `android` job
-decodes into `android/keystore.properties` before Gradle runs. The job verifies the built APK with
-`apksigner` and stages it as `WiseSpend-<version>.apk`; a tag whose secret is missing stages nothing
-and publishes nothing, so an unsigned APK can never reach a release. Debug APKs and `.aab` bundles
-stay build artifacts only.
-
-### Where the built files land
-
-```
-android/app/build/outputs/apk/debug/app-debug.apk
-android/app/build/outputs/apk/release/app-release.apk
-android/app/build/outputs/bundle/release/app-release.aab
-```
-
-`npm run dist:win` / `dist:mac` / `dist:linux` write the desktop installers to `dist/`. A release
-carries exactly one APK, `WiseSpend-<version>.apk`, plus `WiseSpend-Setup-<version>.exe`,
-`WiseSpend-<version>-x64.dmg` / `-arm64.dmg`, `WiseSpend-<version>.AppImage` and
-`WiseSpend-<version>.deb`.
-
-### Versioning
-
-`versionName` comes from `package.json` (`2.2.1`), and `versionCode` is derived from it as
-`major*1000 + minor*100 + patch` — so 2.2.0 is `2200`, and 2.2.3 would be `2203`. Bump `package.json`
-and rebuild; nothing else needs editing.
-
-### What is inside the APK
-
-- `www/` — built by `scripts/sync-web.js` from the same `index.html` and `calc.js` the desktop uses,
-  plus the mobile layer and the bundled fonts. The Google Fonts `<link>` is stripped and replaced with
-  local files, and a CSP that allows nothing but the app's own assets.
-- `com.wisespend.finance`, label **WiseSpend**, minSdk 23, targetSdk 35.
-- Permissions: notifications, exact alarms (for bill reminders), biometrics, vibrate. **No INTERNET,
-  no location, no contacts, no SMS, no storage-wide access.**
-- Two small local plugins in `android/app/src/main/java/com/wisespend/finance/`: `AppLockPlugin`
-  (delegates to `BiometricPrompt` / the system credential prompt) and `ChromePlugin` (paints the strip
-  behind the transparent Android 15 system bars in the app's theme colour).
-- Android 15 targets are edge-to-edge, so `android.adjustMarginsForEdgeToEdge` is `force` in
-  `capacitor.config.json`: Capacitor keeps the WebView clear of the status bar and the gesture bar.
-
-### Where the data lives
-
-| Copy | Location | Written by |
+| Platform | Artifact | Notes |
 | --- | --- | --- |
-| Primary | WebView `localStorage` key `wisespend-v2` | the app, on every save |
-| Device copy | `files/WiseSpend/wisespend-ledger.json` | `platform.js`, debounced after each save |
-| Rolling copies | `files/WiseSpend/snapshots/*.json` (last 5) | same |
-| Exports | `files/exports/` then handed to the share sheet | backup / CSV export |
+| **Android** | `WiseSpend-<version>.apk` | Signed APK (`apksigner`-verified). See [Android Install Guide](docs/ANDROID_INSTALL_GUIDE.md). |
+| **Android (Bundle)** | `WiseSpend-<version>.aab` | Signed Android App Bundle for store/bundle distribution. |
+| **Windows** | `WiseSpend-Setup-<version>.exe` | NSIS installer. |
+| **macOS (Apple Silicon)** | `WiseSpend-<version>-arm64.dmg` | Unsigned `.dmg` (right-click → *Open* or `xattr -cr`). |
+| **macOS (Intel)** | `WiseSpend-<version>-x64.dmg` | Unsigned `.dmg`. |
+| **Linux** | `WiseSpend-<version>.AppImage` & `WiseSpend-<version>.deb` | Universal AppImage and Debian/Ubuntu package. |
+| **Checksums** | `SHA256SUMS.txt` | SHA-256 digests for every release artifact. |
 
-Nothing is uploaded. Android auto-backup (`backup_rules.xml`, `data_extraction_rules.xml`) includes
-the ledger and its copies, so a phone migration keeps the records.
+> Debug Android APKs (`app-debug.apk`) are uploaded only as workflow artifacts for testing and are never attached to public GitHub Releases.
 
-### Sharing data with the desktop app
+---
 
-Settings → **Backups & restore** → *Export* writes a JSON backup and opens the Android share sheet.
-On the desktop, Settings → *Import JSON* reads that file. The reverse works too. Imports merge — they
-never replace a ledger, and records already present are skipped by id and by content.
+## Screenshots
 
-## Roadmap
+*(Existing screenshots below are from the 2.x desktop release; fresh 3.0 screenshots will be added after release packaging.)*
 
-Not in 2.2, and not promised:
+| Overview | Transactions | Budgets |
+| :---: | :---: | :---: |
+| <img src="assets/screenshot-overview.png" width="280" alt="Overview"> | <img src="assets/screenshot-transactions.png" width="280" alt="Transactions"> | <img src="assets/screenshot-budgets.png" width="280" alt="Budgets"> |
 
-- Multi-currency accounts with exchange rates
-- Reordering Overview cards
-- iOS build from the same Capacitor project
-- Widgets or quick-add shortcuts
+| Savings Goals | Insights | Net Worth |
+| :---: | :---: | :---: |
+| <img src="assets/screenshot-goals.png" width="280" alt="Savings Goals"> | <img src="assets/screenshot-insights.png" width="280" alt="Insights"> | <img src="assets/screenshot-networth.png" width="280" alt="Net Worth"> |
+
+---
+
+## Features (All 12 Views + WiseSpend 3.0 Modules)
+
+### Core 12 Views
+- **Overview:** Balance, monthly income/expense/savings, account cards, 6-month cash flow chart, spending breakdown, recent activity, and **Dashboard Customization** (reorder/hide widgets, toggle KPIs, default ranges & chart style).
+- **Transactions:** Full CRUD + duplicate + 6-second Undo delete, instant search, multi-filter bar, sorting, running net (transfers excluded), `O(1)` lookup & 50-row pagination, **Offline Receipt Scanner**, and original foreign-currency pills.
+- **Budgets:** Overall and per-category monthly limits, progress bars, over-budget states, copy-to-next-month, and last-month delta.
+- **Savings Goals:** Multi-target **Smart Savings** with priorities, `25/50/75/100%` milestones, **Emergency Fund** calculator, **Monthly Allocation Planner** (Deadline/Priority/Equal), completion predictions, and contribution/withdrawal history.
+- **Recurring:** **Subscription & Bill Manager** across 5 cadences, monthly/annual totals, renewal countdown alerts, `Post all due`, `Skip once`, `Pause / Resume`, opt-in auto-post, duplicate protection, and posting history.
+- **Insights:** 3 tabs — **Intelligence** (deterministic local statistical insights, anomalies, spending patterns, budget risk radar — explicitly not AI/cloud), **Analytics** (Weekly/Monthly/Quarterly/Annual/Custom reports, merchant analytics, category comparisons, account performance, 12-month savings rate), and **Reports** (7 exportable report types: formula-safe CSV, JSON, offline printable HTML/PDF).
+- **Forecast:** 30/60/90-day balance projections using historical daily drift minus goal requirements (recurring payments counted once).
+- **Accounts:** Banks, wallets, savings, and credit cards with opening balances, optional currency metadata, reconciliation, and per-account logs.
+- **Net Worth:** **Wealth & Debt Management** with manual asset/investment holdings (cost basis & unrealized gain/loss, clearly marked *manual valuations only*), liabilities, loan EMI calculator, amortization schedules, extra-payment simulator, **Avalanche vs. Snowball** comparison, and 12-month trajectory chart.
+- **Calendar:** Upcoming recurring payments, goal deadlines, and custom reminders.
+- **Categories:** Custom expense/income categories with emoji, color, and essential flag for Insights.
+- **Settings:** Dark / Light / System themes, accent colors, **Currency & multi-currency FX** (strict offline rates — refuses mixed-currency sums when rates are missing), **Dashboard layout**, **Auto-lock inactivity**, **Storage health**, **Encrypted backup**, **Snapshot history**, **CSV import/export**, and Android controls.
+
+### Keyboard Shortcuts (Desktop)
+`N` New transaction · `/` Search · `Esc` Close modal/menu · `T` Toggle Dark/Light · `[` / `]` Previous/Next month · `Alt+1–5` Core views
+
+---
+
+## Design System (WiseSpend 3.0)
+
+| Theme | Canvas | Surface | Primary Accent | Primary Text |
+| --- | --- | --- | --- | --- |
+| **Premium Dark** | `#101311` | `#191F1B` | `#A7E5B5` | `#E7EFE8` |
+| **Premium Light** | `#F7F8F5` | `#FFFFFF` | `#267B50` | `#202923` |
+
+Semantic tokens: Income `#55C995` · Expense `#F17E78` · Transfer `#9C91F5` · Savings `#E5B967`  
+Typography (bundled locally, zero CDN calls): **Inter** (UI & body) + **Space Grotesk** (headings & tabular figures).
+
+---
+
+## Backup, Restore & Encrypted Backups
+
+- **Atomic writes & recovery:** Two-phase `localStorage` commits (`wisespend-v2-staging` → verify → `wisespend-v2-prev` → `wisespend-v2`) plus a non-blocking async **IndexedDB shadow mirror** (`wisespend-idb` v2). Corrupt primary data is preserved under `wisespend-corrupt-*` while automatically recovering from staging, previous save, verified snapshots, or legacy `sable-v1`.
+- **7 rotating local snapshots:** Deduplicated and checksummed with FNV-1a. View, verify, or save snapshots anytime under **Settings → Backups & privacy → Snapshot history**.
+- **Safe Restore Preview:** Importing JSON (plain or encrypted) or restoring a snapshot opens a **Restore preview** modal showing Found, New to add, Duplicates skipped, and Invalid rows rejected. Restores are strictly **additive merges** — existing records are never deleted or silently overwritten.
+- **Optional Encrypted JSON Backups:** Export passphrase-protected backups using Web Crypto **AES-GCM-256** + **PBKDF2-SHA256** (600,000 iterations, random 16-byte salt & 12-byte IV).
+  - *Important:* Encryption protects the **exported JSON file only**; the active in-app ledger remains unencrypted on device unless full database encryption is added separately. WiseSpend never stores passphrases or embeds hardcoded keys. Forgotten passphrases **cannot** be recovered.
+- **Cross-platform transfers:** Export JSON on Android (via native share sheet) and restore on desktop, or vice versa.
+- **CSV import/export:** Formula-injection-safe RFC-4180 CSV with duplicate detection.
+- **Upgrading from Sable (`sable-v1`) or WiseSpend 2.x:** Handled automatically and non-destructively on first launch.
+
+---
+
+## Privacy & Security
+
+- **100% Offline-First:** Zero mandatory account, zero cloud sync, zero analytics, zero ads, zero telemetry.
+- **Zero Android `INTERNET` permission:** Verified by automated tests against `AndroidManifest.xml`. WiseSpend cannot open network connections on Android.
+- **Android Auto Backup disabled (`allowBackup="false"`):** Both `backup_rules.xml` and `data_extraction_rules.xml` are exclude-only (`sharedpref`, `database`, `file`, `root`, `external`), so unencrypted financial data never enters OS cloud backups or silent device transfers.
+- **Platform authentication only:** Optional App Lock delegates to Android `BiometricPrompt` + `DEVICE_CREDENTIAL` (API 30+) and `KeyguardManager` PIN/pattern fallback (API 23–29). Enables native `FLAG_SECURE` + app-switcher privacy curtain.
+- **Privacy-gated home-screen widget:** Defaults to **hidden** (`••••`) until you explicitly enable **Show figures on widget** in **Settings → Android**. Turning it off immediately wipes cached figures from `wisespend_widget_prefs`.
+- **Offline receipt scanning:** Temporary camera captures are deleted immediately and images are never saved to `localStorage` or backups. Mandatory manual review prevents unverified auto-posting.
+
+---
+
+## Installation
+
+### Android
+See the full **[Android APK Installation Guide](docs/ANDROID_INSTALL_GUIDE.md)** for download verification (`SHA256SUMS.txt` / `apksigner`), permissions, App Lock, widget privacy, and troubleshooting.
+
+### Desktop
+Download the installer for your OS from **[Releases](https://github.com/innovation-workslmt/WiseSpend/releases/latest)**:
+- **Windows:** Run `WiseSpend-Setup-<version>.exe` (*SmartScreen* → *More info* → *Run anyway* for unsigned builds).
+- **macOS:** Open `WiseSpend-<version>-arm64.dmg` (Apple Silicon) or `-x64.dmg` (Intel), drag to Applications, and run `xattr -cr /Applications/WiseSpend.app` if Gatekeeper warns on unsigned builds.
+- **Linux:** `chmod +x WiseSpend-<version>.AppImage && ./WiseSpend-<version>.AppImage`, or install the `.deb` via `sudo dpkg -i WiseSpend-<version>.deb`.
+
+---
+
+## Supported Platforms
+
+| Platform | Support | Packaging |
+| --- | --- | --- |
+| Windows 10/11 | Desktop (Electron 33) | NSIS `.exe` |
+| macOS (arm64 / x64) | Desktop (Electron 33) | `.dmg` |
+| Linux (x64) | Desktop (Electron 33) | `.AppImage`, `.deb` |
+| Android 6.0–15 (API 23–35) | Mobile (Capacitor 7) | Signed `.apk` & `.aab` |
+
+---
+
+## Development, Testing & Release Automation
+
+### Local Commands
+```bash
+npm ci                     # reproducible install
+npm start                  # run Electron desktop app
+npm run typecheck          # tsc --noEmit
+npm test                   # 122+ unit, financial, security & QA regression tests
+npm run build:web          # Vite web build -> dist-web/
+npm run android:web        # builds www/ (12 offline engines, zero remote URLs)
+npm run android:sync       # android:web + cap sync android
+npm run dist:win           # Windows NSIS installer -> dist/
+npm run dist:mac           # macOS arm64 + x64 DMG -> dist/
+npm run dist:linux         # Linux AppImage + deb -> dist/
+```
+
+### Android Requirements & Signing
+- **JDK 21** (Temurin recommended), **Android SDK** (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`), **Node 22**.
+- Generate a local release keystore outside the repo with `bash scripts/make-keystore.sh` (creates git-ignored `android/keystore.properties`).
+- **GitHub Actions secrets** (configured in *Settings → Secrets and variables → Actions*):
+  - `ANDROID_KEYSTORE_BASE64` — base64-encoded `.jks` keystore
+  - `ANDROID_STORE_PASSWORD`
+  - `ANDROID_KEY_ALIAS`
+  - `ANDROID_KEY_PASSWORD`
+- **Never commit keystores or passwords.**
+
+### Release Process
+1. Bump `"version"` in `package.json` (single source of truth; run `npm install --package-lock-only` or update `package-lock.json` root version and `index.html` fallback). Android `versionName` reads it directly and `versionCode` computes `major*1000 + minor*100 + patch` (`3.0.0` → `3000`).
+2. Confirm CI (`.github/workflows/ci.yml`) is green on `main`.
+3. Create and push tag `v3.0.0`:
+   ```bash
+   git tag -a v3.0.0 -m "WiseSpend 3.0.0"
+   git push origin v3.0.0
+   ```
+4. `.github/workflows/release.yml` runs the `verify` gate, builds Windows/macOS/Linux installers + Android Debug/Release APK/AAB, verifies APK (`apksigner`) and AAB (`jarsigner`), cleans up keystore material, generates `SHA256SUMS.txt`, refuses to overwrite existing releases, and publishes the GitHub Release.
+
+---
+
+## Release Information & Reports
+
+- [WISESPEND_3_QA_REPORT.md](WISESPEND_3_QA_REPORT.md) — Phase 7 regression testing, live QA, and open hardware gates
+- [WISESPEND_3_RELEASE_REPORT.md](WISESPEND_3_RELEASE_REPORT.md) — Phase 8 release automation, signing verification, and publish checklist
+- [WISESPEND_BLUEPRINT.md](WISESPEND_BLUEPRINT.md) — Architecture and verified feature ledger
+- [docs/ANDROID_INSTALL_GUIDE.md](docs/ANDROID_INSTALL_GUIDE.md) — End-user Android APK installation guide
 
 ## License
 

@@ -1,7 +1,7 @@
 {
   "name": "wisespend",
   "productName": "WiseSpend",
-  "version": "2.2.2",
+  "version": "3.0.0",
   "description": "WiseSpend — a premium minimalist finance tracker for income, expenses, transfers and accounts",
   "author": {
     "name": "WiseSpend contributors",
@@ -11,7 +11,10 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/calc.test.js",
+    "typecheck": "tsc --noEmit",
+    "build:web": "vite build",
+    "test:build": "tsc -p tsconfig.test.json",
+    "test": "npm run test:build && node --test test/calc.test.js test/backup-crypto.test.js test/csv.test.js test/recurring.test.js test/intelligence.test.js test/analytics.test.js test/savings.test.js test/subscriptions.test.js test/receipt.test.js test/wealth.test.js test/reports.test.js test/currency.test.js test/dashboard.test.js test/phase5.test.js test/android-config.test.js test/qa-regression.test.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
@@ -33,9 +36,22 @@
       "preload.js",
       "index.html",
       "calc.js",
+      "storage.js",
+      "backup-crypto.js",
+      "intelligence.js",
+      "analytics.js",
+      "savings.js",
+      "subscriptions.js",
+      "receipt.js",
+      "wealth.js",
+      "reports.js",
+      "currency.js",
+      "dashboard.js",
       "legacy-read.html",
       "package.json",
-      "assets/icon.png"
+      "assets/icon.png",
+      "styles/**/*",
+      "mobile/fonts/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -66,8 +82,11 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
+    "@types/node": "^26.6.12",
     "electron": "^33.0.0",
-    "electron-builder": "^25.0.0"
+    "electron-builder": "^25.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",

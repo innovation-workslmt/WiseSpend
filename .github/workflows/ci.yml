@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: ['main', 'feat/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Test, typecheck & web/Android sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (reproducible)
+        run: npm ci
+      - name: Type-check TypeScript domain contracts
+        run: npm run typecheck
+      - name: Run unit, financial & regression test suite
+        run: npm test
+      - name: Verify Vite web build
+        run: npm run build:web
+      - name: Build Android web bundle & verify offline-only
+        run: npm run android:web
+      - name: Sync Capacitor Android project
+        run: npx cap sync android
+      - name: Validate Android XML resources
+        run: |
+          python3 -c "
+          import glob, xml.etree.ElementTree as ET
+          files = ['android/app/src/main/AndroidManifest.xml'] + sorted(glob.glob('android/app/src/main/res/**/*.xml', recursive=True))
+          for f in files:
+              ET.parse(f)
+          print(f'Validated {len(files)} Android XML files')
+          "
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+  desktop-smoke:
+    name: Desktop packaging smoke check (Linux unpacked)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Package unpacked Electron app
+        run: npx electron-builder --linux --dir --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+  android-debug:
+    name: Android debug build check
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 platform-tools'
+      - run: npm ci
+      - run: npm run android:web
+      - run: npx cap sync android
+      - name: Build debug APK & check manifest/resources
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

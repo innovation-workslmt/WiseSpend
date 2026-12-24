@@ -4,4 +4,23 @@
     <string name="title_activity_main">WiseSpend</string>
     <string name="package_name">com.wisespend.finance</string>
     <string name="custom_url_scheme">com.wisespend.finance</string>
+
+    <!-- Launcher shortcuts -->
+    <string name="shortcut_add_expense_short">Add expense</string>
+    <string name="shortcut_add_expense_long">Quick-add an expense</string>
+    <string name="shortcut_scan_receipt_short">Scan receipt</string>
+    <string name="shortcut_scan_receipt_long">Scan receipt offline</string>
+    <string name="shortcut_add_income_short">Add income</string>
+    <string name="shortcut_add_income_long">Record incoming money</string>
+    <string name="shortcut_balances_short">Accounts</string>
+    <string name="shortcut_balances_long">View account balances</string>
+
+    <!-- Home-screen widget -->
+    <string name="widget_name">WiseSpend Summary</string>
+    <string name="widget_description">Quick-add expense and optional private balance summary (hidden until enabled in Settings).</string>
+    <string name="widget_label_balance">Total balance</string>
+    <string name="widget_label_spend">This month</string>
+    <string name="widget_label_budget">Remaining budget</string>
+    <string name="widget_btn_add">+ Expense</string>
+    <string name="widget_hidden_hint">Balances hidden · Enable in Settings → Android</string>
 </resources>
