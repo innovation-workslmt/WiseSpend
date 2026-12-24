@@ -26,6 +26,9 @@
   var AppPlugin = Plugins.App;
   var Keyboard = Plugins.Keyboard;
   var AppLock = Plugins.AppLock;
+  var ReceiptScanner = Plugins.ReceiptScanner;
+  var Chrome = Plugins.Chrome;
+  var WidgetBridge = Plugins.WidgetBridge;
 
   var DATA_KEY = 'wisespend-v2';
   var MIRROR_DIR = 'WiseSpend';
@@ -81,7 +84,7 @@
     } catch (e) {
       // older builds stored base64, which is not valid UTF-8 JSON but still reads
       try {
-        var legacy = await Filesystem.readFile({ path: path, directory: 'DATA', encoding: 'base64' });
+        var legacy = await Filesystem.readFile({ path: path, directory: 'DATA' });
         if (typeof legacy.data === 'string') return unb64(legacy.data);
       } catch (e2) { /* nothing readable */ }
       return null;
@@ -186,9 +189,10 @@
       var uri = await Filesystem.getUri({ path: path, directory: 'DATA' });
       var url = uri && uri.uri;
       if (Share && Share.share && url) {
+        var shareText = /\.json$/i.test(name) ? 'WiseSpend backup' : (/\.csv$/i.test(name) ? 'WiseSpend CSV export' : 'WiseSpend report');
         await Share.share({
           title: name,
-          text: 'WiseSpend backup',
+          text: shareText,
           url: url,
           dialogTitle: 'Save or share ' + name
         });
@@ -239,7 +243,9 @@
   /* ---------------------------------------------------------- native extras */
   async function haptic(style) {
     if (!Haptics || !Haptics.impact) return;
-    try { await Haptics.impact({ style: style || 'light' }); } catch (e) {}
+    var s = String(style || 'LIGHT').toUpperCase();
+    if (s !== 'LIGHT' && s !== 'MEDIUM' && s !== 'HEAVY') s = 'LIGHT';
+    try { await Haptics.impact({ style: s }); } catch (e) {}
   }
 
   async function hapticSuccess() {
@@ -266,18 +272,32 @@
   }
 
   async function setThemeChrome(theme) {
-    var bg = theme === 'light' ? '#F4F3EF' : '#08080A';
-    // The strips the status bar and the gesture bar sit on are the window's
-    // own background on Android 15 (they are transparent), so paint them too.
-    var Chrome = Plugins.Chrome;
+    var isLight = theme === 'light';
+    var bg = isLight ? '#F7F8F5' : '#101311';
+    try {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.setAttribute('name', 'theme-color');
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute('content', bg);
+    } catch (e) {}
+    // Android 15 edge-to-edge: status & gesture bar strips are transparent,
+    // so paint the window background and synchronize icon polarity on both bars.
     if (Chrome && Chrome.setBackground) {
-      try { await Chrome.setBackground({ color: bg }); } catch (e) {}
+      try { await Chrome.setBackground({ color: bg, lightIcons: !isLight }); } catch (e) {}
     }
     if (!StatusBar) return;
     try {
-      if (StatusBar.setStyle) await StatusBar.setStyle({ style: theme === 'light' ? 'LIGHT' : 'DARK' });
+      if (StatusBar.setStyle) await StatusBar.setStyle({ style: isLight ? 'LIGHT' : 'DARK' });
       if (StatusBar.setBackgroundColor) await StatusBar.setBackgroundColor({ color: bg });
     } catch (e) {}
+  }
+
+  async function setSecureScreen(enabled) {
+    if (!Chrome || !Chrome.setSecure) return false;
+    try { await Chrome.setSecure({ enabled: !!enabled }); return true; } catch (e) { return false; }
   }
 
   async function hideSplash() {
@@ -286,28 +306,71 @@
   }
 
   /* -------------------------------------------------------- notifications */
+  var REMINDER_CHANNEL = 'wisespend-reminders';
+  var REMINDER_ACTION_TYPE = 'WISESPEND_BILL_ACTIONS';
+  var notificationSetupDone = false;
+
+  async function ensureNotificationSetup() {
+    if (!LocalNotifications || notificationSetupDone) return;
+    notificationSetupDone = true;
+    try {
+      if (LocalNotifications.createChannel) {
+        await LocalNotifications.createChannel({
+          id: REMINDER_CHANNEL,
+          name: 'Bill reminders',
+          description: 'Local offline alerts for upcoming recurring bills and subscriptions',
+          importance: 3,
+          visibility: 0, // VISIBILITY_PRIVATE hides bill amounts on lock screen
+          vibration: true,
+          lights: true,
+          lightColor: '#A7E5B5'
+        });
+      }
+    } catch (e) {}
+    try {
+      if (LocalNotifications.registerActionTypes) {
+        await LocalNotifications.registerActionTypes({
+          types: [{
+            id: REMINDER_ACTION_TYPE,
+            actions: [
+              { id: 'review', title: 'Review', foreground: true },
+              { id: 'snooze_bill', title: 'Snooze 1 day', foreground: false }
+            ]
+          }]
+        });
+      }
+    } catch (e) {}
+  }
+
   async function notificationPermission() {
     if (!LocalNotifications) return 'unavailable';
     try {
       var status = await LocalNotifications.checkPermissions();
-      if (status.display === 'granted') return 'granted';
+      if (status.display === 'granted') { await ensureNotificationSetup(); return 'granted'; }
       status = await LocalNotifications.requestPermissions();
+      if (status.display === 'granted') await ensureNotificationSetup();
       return status.display;
     } catch (e) {
       return 'denied';
     }
   }
 
-  // Schedules a reminder for each upcoming recurring payment (next 30 days).
+  // Schedules a local reminder for each upcoming recurring payment (next 30 days).
   async function scheduleBillReminders(items) {
     if (!LocalNotifications) return { ok: false, reason: 'unavailable' };
     var permission = await notificationPermission();
     if (permission !== 'granted') return { ok: false, reason: 'denied' };
-    try { await LocalNotifications.cancel({ notifications: (await LocalNotifications.getPending()).notifications }); } catch (e) {}
+    await ensureNotificationSetup();
+    try {
+      var pending = await LocalNotifications.getPending();
+      if (pending && pending.notifications && pending.notifications.length) {
+        await LocalNotifications.cancel({ notifications: pending.notifications });
+      }
+    } catch (e) {}
     var now = Date.now();
     var limit = now + 30 * 86400000;
     var list = (items || [])
-      .filter(function (r) { return r && r.nextDate && r.active !== false; })
+      .filter(function (r) { return r && r.nextDate && r.active !== false && !r.paused; })
       .map(function (r) {
         var at = new Date(r.nextDate + 'T09:00:00');
         return { r: r, at: at };
@@ -320,13 +383,19 @@
       await LocalNotifications.schedule({
         notifications: list.map(function (x, i) {
           var r = x.r;
+          var label = r.name || r.note || 'Recurring payment';
+          var title = 'Upcoming payment: ' + label;
+          var body = 'Scheduled for ' + r.nextDate + '. Open WiseSpend to review it.';
           return {
             id: 4200 + i,
-            title: 'Upcoming payment: ' + (r.name || r.note || 'Recurring'),
-            body: 'Scheduled for ' + r.nextDate + '. Open WiseSpend to review it.',
+            title: title,
+            body: body,
             schedule: { at: x.at, allowWhileIdle: true },
             smallIcon: 'ic_stat_wisespend',
-            channelId: 'wisespend-reminders'
+            iconColor: '#A7E5B5',
+            channelId: REMINDER_CHANNEL,
+            actionTypeId: REMINDER_ACTION_TYPE,
+            extra: { recurringId: r.id || '', nextDate: r.nextDate, title: title, body: body }
           };
         })
       });
@@ -334,6 +403,39 @@
     } catch (e) {
       return { ok: false, reason: String(e && e.message || e) };
     }
+  }
+
+  async function snoozeBillReminder(extra) {
+    if (!LocalNotifications || !extra) return false;
+    await ensureNotificationSetup();
+    try {
+      var id = 4600 + (Math.floor(Date.now() / 1000) % 300);
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: id,
+          title: extra.title || 'Upcoming bill reminder',
+          body: extra.body || 'Snoozed reminder — open WiseSpend to review.',
+          schedule: { at: new Date(Date.now() + 86400000), allowWhileIdle: true },
+          smallIcon: 'ic_stat_wisespend',
+          iconColor: '#A7E5B5',
+          channelId: REMINDER_CHANNEL,
+          actionTypeId: REMINDER_ACTION_TYPE,
+          extra: extra
+        }]
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function onNotificationAction(handler) {
+    if (!LocalNotifications || !LocalNotifications.addListener) return;
+    try {
+      LocalNotifications.addListener('localNotificationActionPerformed', function (ev) {
+        if (typeof handler === 'function') handler(ev || {});
+      });
+    } catch (e) {}
   }
 
   async function cancelBillReminders() {
@@ -352,11 +454,25 @@
     try { var res = await AppLock.isAvailable(); return !!(res && res.available); } catch (e) { return false; }
   }
 
+  async function lockCapabilities() {
+    if (!AppLock || !AppLock.isAvailable) return { available: false, biometricReady: false, deviceCredentialReady: false };
+    try {
+      var res = await AppLock.isAvailable();
+      return {
+        available: !!(res && res.available),
+        biometricReady: !!(res && res.biometricReady),
+        deviceCredentialReady: !!(res && res.deviceCredentialReady)
+      };
+    } catch (e) {
+      return { available: false, biometricReady: false, deviceCredentialReady: false };
+    }
+  }
+
   async function authenticate(reason) {
     if (!AppLock || !AppLock.authenticate) return { ok: false, reason: 'unavailable' };
     try {
       var res = await AppLock.authenticate({ title: 'Unlock WiseSpend', subtitle: reason || 'Your records stay on this device' });
-      return { ok: !!(res && res.authenticated) };
+      return { ok: !!(res && res.authenticated), reason: (res && res.reason) || '' };
     } catch (e) {
       return { ok: false, reason: String(e && e.message || e) };
     }
@@ -367,7 +483,7 @@
     get kind() { return native ? platform : 'web'; },
     get isNative() { return native; },
     get isAndroid() { return native && platform === 'android'; },
-    get isDesktop() { return !native && !!window.wisespendLegacy !== undefined && /Electron/i.test(navigator.userAgent); },
+    get isDesktop() { return !native && window.wisespendLegacy !== undefined && /Electron/i.test(navigator.userAgent); },
     has: function (feature) {
       switch (feature) {
         case 'filesystem': return filesystemReady();
@@ -375,7 +491,46 @@
         case 'notifications': return !!LocalNotifications;
         case 'applock': return !!AppLock;
         case 'haptics': return !!Haptics;
+        case 'receiptscanner': return !!(ReceiptScanner && ReceiptScanner.captureReceipt);
+        case 'widgets': return !!(WidgetBridge && WidgetBridge.updateWidget);
+        case 'secureScreen': return !!(Chrome && Chrome.setSecure);
         default: return false;
+      }
+    },
+    receipt: {
+      isOcrAvailable: async function () {
+        if (!ReceiptScanner || !ReceiptScanner.isOcrAvailable) return { available: false, offlineOnly: true };
+        try { return await ReceiptScanner.isOcrAvailable(); } catch (e) { return { available: false, offlineOnly: true }; }
+      },
+      capture: async function () {
+        if (!ReceiptScanner || !ReceiptScanner.captureReceipt) return { ok: false, ocrAvailable: false, rawText: '', error: 'Camera receipt scanner is available in the Android app.' };
+        try { return await ReceiptScanner.captureReceipt(); } catch (e) { return { ok: false, ocrAvailable: false, rawText: '', error: String(e && e.message || e) }; }
+      },
+      pick: async function () {
+        if (!ReceiptScanner || !ReceiptScanner.pickReceipt) return { ok: false, ocrAvailable: false, rawText: '', error: 'Image picker is available in the Android app.' };
+        try { return await ReceiptScanner.pickReceipt(); } catch (e) { return { ok: false, ocrAvailable: false, rawText: '', error: String(e && e.message || e) }; }
+      }
+    },
+    widget: {
+      getState: async function () {
+        if (!WidgetBridge || !WidgetBridge.getWidgetState) return { showFigures: false };
+        try { return await WidgetBridge.getWidgetState(); } catch (e) { return { showFigures: false }; }
+      },
+      update: async function (payload) {
+        if (!WidgetBridge || !WidgetBridge.updateWidget) return { ok: false };
+        try { return await WidgetBridge.updateWidget(payload || { showFigures: false }); } catch (e) { return { ok: false }; }
+      },
+      consumePendingAction: async function () {
+        if (!WidgetBridge || !WidgetBridge.consumePendingAction) return '';
+        try { var r = await WidgetBridge.consumePendingAction(); return (r && r.action) || ''; } catch (e) { return ''; }
+      },
+      onShortcutAction: function (cb) {
+        if (!WidgetBridge || !WidgetBridge.addListener) return;
+        try {
+          WidgetBridge.addListener('shortcutAction', function (ev) {
+            if (typeof cb === 'function' && ev && ev.action) cb(String(ev.action));
+          });
+        } catch (e) {}
       }
     },
     toast: toast,
@@ -383,6 +538,7 @@
     hapticSuccess: hapticSuccess,
     bootOverlay: bootOverlay,
     setThemeChrome: setThemeChrome,
+    setSecureScreen: setSecureScreen,
     hideSplash: hideSplash,
     saveFile: saveFile,
     pickFile: pickFile,
@@ -393,8 +549,11 @@
     get mirrorInfo() { return { at: lastMirrorAt, error: lastMirrorError }; },
     notificationPermission: notificationPermission,
     scheduleBillReminders: scheduleBillReminders,
+    snoozeBillReminder: snoozeBillReminder,
+    onNotificationAction: onNotificationAction,
     cancelBillReminders: cancelBillReminders,
     lockAvailable: lockAvailable,
+    lockCapabilities: lockCapabilities,
     authenticate: authenticate,
     onBack: function (handler) {
       if (AppPlugin && AppPlugin.addListener) {

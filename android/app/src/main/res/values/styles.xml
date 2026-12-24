@@ -1,36 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Base application theme. -->
+    <!-- Base application theme (Light/Day default; Night override lives in values-night/styles.xml). -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-        <item name="colorAccent">@color/colorAccent</item>
-        <item name="android:windowBackground">@color/wisespend_background</item>
-        <item name="android:navigationBarColor">@color/wisespend_background</item>
-        <item name="android:statusBarColor">@color/wisespend_background</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorPrimary">@color/colorPrimaryLight</item>
+        <item name="colorPrimaryDark">@color/wisespend_light_bg</item>
+        <item name="colorAccent">@color/colorPrimaryLight</item>
+        <item name="android:windowBackground">@color/wisespend_light_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <item name="android:windowBackground">@color/wisespend_background</item>
-        <item name="android:navigationBarColor">@color/wisespend_background</item>
-        <item name="android:statusBarColor">@color/wisespend_background</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/wisespend_light_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <!--
-        Native splash: core-splashscreen draws this icon on the near-black
-        background on every supported API level, and Capacitor's splash drawable
-        (generated from assets/icon.png) matches it exactly.
+        Premium splash screen: core-splashscreen renders the geometric W emblem
+        centered on #101311 on API 31+, while splash_launch provides the exact
+        same vector visual on API 23–30.
     -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/splash_surface</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
-        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowBackground">@drawable/splash_launch</item>
     </style>
 </resources>

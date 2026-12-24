@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- WiseSpend palette: near-black shell, lime primary -->
-    <color name="colorPrimary">#CDEF6E</color>
-    <color name="colorPrimaryDark">#08080A</color>
-    <color name="colorAccent">#CDEF6E</color>
-    <color name="wisespend_background">#08080A</color>
-    <color name="wisespend_ink">#0A0A0B</color>
-    <color name="splash_background">#08080A</color>
+    <!-- WiseSpend 3.0 design-system palette -->
+    <color name="colorPrimary">#A7E5B5</color>
+    <color name="colorPrimaryDark">#101311</color>
+    <color name="colorAccent">#A7E5B5</color>
+    <color name="colorPrimaryLight">#267B50</color>
+
+    <!-- Surfaces & text -->
+    <color name="wisespend_background">#101311</color>
+    <color name="wisespend_surface">#191F1B</color>
+    <color name="wisespend_text">#E7EFE8</color>
+    <color name="wisespend_muted">#8FA093</color>
+    <color name="wisespend_border">#253028</color>
+    <color name="wisespend_light_bg">#F7F8F5</color>
+    <color name="wisespend_light_surface">#FFFFFF</color>
+    <color name="wisespend_light_text">#202923</color>
+
+    <!-- Semantic -->
+    <color name="wisespend_income">#55C995</color>
+    <color name="wisespend_expense">#F17E78</color>
+    <color name="wisespend_savings">#E5B967</color>
+
+    <!-- Splash -->
+    <color name="splash_background">#101311</color>
+    <color name="splash_surface">#191F1B</color>
 </resources>

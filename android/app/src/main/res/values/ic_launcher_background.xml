@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#08080A</color>
+    <!-- WiseSpend 3.0 adaptive icon background: dark moss canvas -->
+    <color name="ic_launcher_background">#101311</color>
 </resources>

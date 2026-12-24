@@ -21,12 +21,12 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Optional app lock.
+ * Optional app lock using Android platform authentication only.
  *
- * WiseSpend never stores a password, a PIN or any biometric data: this hands the
- * check to the operating system and only learns "yes" or "no". If the device has
- * no screen lock the plugin reports that it is unavailable and the app simply
- * stays unlocked.
+ * WiseSpend never stores a password, a PIN, or any biometric data: this hands
+ * verification to Android BiometricPrompt (API 30+ combined biometric + device
+ * credential) or KeyguardManager (PIN/pattern fallback on API 23–29) and only
+ * receives a boolean result.
  */
 @CapacitorPlugin(name = "AppLock")
 public class AppLockPlugin extends Plugin {
@@ -36,8 +36,15 @@ public class AppLockPlugin extends Plugin {
 
     @PluginMethod
     public void isAvailable(PluginCall call) {
+        BiometricManager manager = BiometricManager.from(getContext());
+        boolean biometricReady =
+                manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS;
+        KeyguardManager keyguard = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        boolean deviceCredentialReady = keyguard != null && keyguard.isDeviceSecure();
         JSObject result = new JSObject();
         result.put("available", canAuthenticate());
+        result.put("biometricReady", biometricReady);
+        result.put("deviceCredentialReady", deviceCredentialReady);
         call.resolve(result);
     }
 
@@ -51,11 +58,12 @@ public class AppLockPlugin extends Plugin {
             return;
         }
 
-        FragmentActivity activity = (FragmentActivity) getActivity();
-        if (activity == null) {
+        Activity rawActivity = getActivity();
+        if (!(rawActivity instanceof FragmentActivity)) {
             resolveNo(call, "no-activity");
             return;
         }
+        FragmentActivity activity = (FragmentActivity) rawActivity;
 
         BiometricManager manager = BiometricManager.from(getContext());
         boolean biometricReady =
@@ -63,7 +71,7 @@ public class AppLockPlugin extends Plugin {
         boolean credentialCombined = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
 
         if (!biometricReady && !credentialCombined) {
-            // Older Android with only a PIN/pattern: use the system's own prompt.
+            // API 23–29 with PIN/pattern/password only: use the system credential prompt.
             showDeviceCredential(call, title, subtitle);
             return;
         }
@@ -71,10 +79,10 @@ public class AppLockPlugin extends Plugin {
         BiometricPrompt.PromptInfo.Builder info = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
                 .setSubtitle(subtitle)
-                // API 30+ can offer fingerprint, face and the screen lock together.
+                // API 30+ offers fingerprint, face, and screen lock PIN/pattern together.
                 .setAllowedAuthenticators(credentialCombined ? BIOMETRIC_OR_CREDENTIAL : BiometricManager.Authenticators.BIOMETRIC_WEAK);
         if (!credentialCombined) {
-            info.setNegativeButtonText("Cancel");
+            info.setNegativeButtonText("Use device PIN");
         }
 
         final PluginCall pending = call;
@@ -91,6 +99,12 @@ public class AppLockPlugin extends Plugin {
 
                         @Override
                         public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                            // On API 23–29, let the user seamlessly fall back to device PIN/pattern
+                            // when tapping the negative button ("Use device PIN").
+                            if (!credentialCombined && errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                                showDeviceCredential(pending, title, subtitle);
+                                return;
+                            }
                             JSObject no = new JSObject();
                             no.put("authenticated", false);
                             no.put("reason", errString == null ? "" : errString.toString());

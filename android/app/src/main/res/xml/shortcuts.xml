@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add_expense"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add_expense_short"
+        android:shortcutLongLabel="@string/shortcut_add_expense_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wisespend.finance"
+            android:targetClass="com.wisespend.finance.MainActivity">
+            <extra android:name="ws_action" android:value="add_expense" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="scan_receipt"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutShortLabel="@string/shortcut_scan_receipt_short"
+        android:shortcutLongLabel="@string/shortcut_scan_receipt_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wisespend.finance"
+            android:targetClass="com.wisespend.finance.MainActivity">
+            <extra android:name="ws_action" android:value="scan_receipt" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="add_income"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_add_income_short"
+        android:shortcutLongLabel="@string/shortcut_add_income_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wisespend.finance"
+            android:targetClass="com.wisespend.finance.MainActivity">
+            <extra android:name="ws_action" android:value="add_income" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="view_accounts"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_wallet"
+        android:shortcutShortLabel="@string/shortcut_balances_short"
+        android:shortcutLongLabel="@string/shortcut_balances_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.wisespend.finance"
+            android:targetClass="com.wisespend.finance.MainActivity">
+            <extra android:name="ws_action" android:value="view_accounts" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -2,10 +2,8 @@
 'use strict';
 /*
  * Assembles the Capacitor web bundle in www/ from the *same* files the desktop
- * app ships with. Nothing here is a rewrite: index.html, calc.js and the assets
- * are copied byte-for-byte, and the only additions are the mobile layer
- * (<link> + <script> tags) and the local font stylesheet, so the Android app
- * cannot reach the network.
+ * app ships with: index.html, calc.js, styles/, offline fonts, and the mobile
+ * shell layer. Zero remote URLs are referenced.
  *
  *   npm run android:web     (also run by npm run android:sync)
  */
@@ -31,45 +29,41 @@ function copy(from, to) {
 /* ------------------------------------------------------------------ index */
 let html = read('index.html');
 
-// 1. no remote fonts: the two families are bundled in www/fonts
-const before = html.length;
+// 1. Ensure offline fonts resolve at fonts/fonts.css inside www/
+html = html.replace(/href="mobile\/fonts\/fonts\.css"/g, 'href="fonts/fonts.css"');
+
+// 2. Remove any legacy Google Fonts links if present
 html = html
   .replace(/\s*<link rel="preconnect"[^>]*>/g, '')
   .replace(/\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>/g, '');
-if (html.length === before) {
-  console.warn('warning: no Google Fonts <link> found to replace — check index.html');
+
+// 3. Ensure strict offline CSP is present (avoid duplicating if index.html already sets one)
+if (!html.includes('Content-Security-Policy')) {
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'none'"
+  ].join('; ');
+  html = html.replace(
+    '<meta name="viewport"',
+    `<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="viewport"`
+  );
 }
 
-// 2. offline-friendly guarantees: no external origins, no inline eval
-const csp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "media-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'none'"
-].join('; ');
-html = html.replace(
-  '<meta name="viewport"',
-  `<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="viewport"`
-);
-
-// 3. bundled fonts + the mobile layer, in place of the removed remote sheet
+// 4. Add mobile shell stylesheet after core design tokens/app CSS
 html = html.replace(
   '</head>',
-  [
-    '<link rel="stylesheet" href="fonts/fonts.css">',
-    '<link rel="stylesheet" href="mobile.css">',
-    '</head>'
-  ].join('\n')
+  '<link rel="stylesheet" href="mobile.css">\n</head>'
 );
 
-// 4. the platform layer loads first so the app can find it, the shell last so
-//    the app has already rendered when it takes over
+// 5. Load platform layer before calc/app, mobile shell after app renders
 html = html.replace(
   '<script src="calc.js"></script>',
   '<script src="platform.js"></script>\n<script src="calc.js"></script>'
@@ -79,7 +73,7 @@ html = html.replace(
   '<script src="mobile.js"></script>\n</body>'
 );
 
-// 5. a real loading state, painted before any script runs
+// 6. Boot loading overlay before any script executes
 html = html.replace(
   /<body([^>]*)>/,
   `<body$1>
@@ -98,12 +92,28 @@ fs.mkdirSync(WWW, { recursive: true });
 
 fs.writeFileSync(path.join(WWW, 'index.html'), html);
 copy('calc.js', 'calc.js');
+copy('storage.js', 'storage.js');
+copy('backup-crypto.js', 'backup-crypto.js');
+copy('intelligence.js', 'intelligence.js');
+copy('analytics.js', 'analytics.js');
+copy('savings.js', 'savings.js');
+copy('subscriptions.js', 'subscriptions.js');
+copy('receipt.js', 'receipt.js');
+copy('wealth.js', 'wealth.js');
+copy('reports.js', 'reports.js');
+copy('currency.js', 'currency.js');
+copy('dashboard.js', 'dashboard.js');
 copy('mobile/platform.js', 'platform.js');
 copy('mobile/mobile.js', 'mobile.js');
 copy('mobile/mobile.css', 'mobile.css');
 copy('assets/icon.png', 'assets/icon.png');
 
-fs.mkdirSync(path.join(WWW, 'fonts'), { recursive: true });
+if (fs.existsSync(path.join(ROOT, 'styles'))) {
+  for (const file of fs.readdirSync(path.join(ROOT, 'styles'))) {
+    copy(path.join('styles', file), path.join('styles', file));
+  }
+}
+
 for (const file of fs.readdirSync(path.join(ROOT, 'mobile', 'fonts'))) {
   copy(path.join('mobile', 'fonts', file), path.join('fonts', file));
 }
@@ -113,5 +123,5 @@ const bytes = fs.readdirSync(WWW).reduce((sum, name) => {
   if (!fs.statSync(p).isFile()) return sum;
   return sum + fs.statSync(p).size;
 }, 0);
-console.log(`www/ built from index.html + calc.js + mobile layer (${(bytes / 1024).toFixed(0)} KB in the root)`);
+console.log(`www/ built from index.html + styles/ + 12 offline engines + mobile layer (${(bytes / 1024).toFixed(0)} KB in the root)`);
 console.log('No remote URLs are referenced by the bundle. Run `npx cap sync android` next.');
